@@ -90,6 +90,46 @@ still pass the certificate check.
   or sharing its capturing point with `L(T)`. Removing the invader can
   provide the missing support.
 
+## Life with a required response
+
+The solver prefers a direct pass-life certificate. If none succeeds, it
+can prove a move by **miai**, two or more alternatives of which one must
+remain available. The result is `PROVEN_MIAI_MOVE`. The move's `eyespace`
+field contains the safe response points. No post-move pass-life certificate
+is claimed. Only the proposed move is applied to the original board.
+
+### Two ways to connect
+
+For `miai-connect`, first certify independent friendly support. The
+extension must join the target and preserve that certificate. Require at
+least two different liberties common to the extended target and certified
+chains, outside every supporting region. The supporting chains can differ.
+
+One opponent play cannot capture the target because it has two liberties.
+It cannot capture the support or fill a supporting region by the pass-life
+argument. At most one common liberty is occupied. Connecting at a remaining
+one joins the target to a living chain while leaving the supporting regions
+intact. Merging chains preserves their liberties within those regions.
+
+### Two ways to split
+
+For `miai-split`, the new chain must surround an entirely empty region
+whose every point is its liberty. The new stone touches this region, which
+has at least two articulation vertices. Such a region contains at least
+four points, so the opponent cannot capture the chain in one play.
+
+Play any free marked cut after the opponent's turn. It joins the chain
+and divides the region into at least two components. The opponent can
+have occupied only one point. If that point fills a whole component,
+the cut captures it. Otherwise the component still contains an empty
+liberty. Each component now gives a vital region for the chain, proving
+pass-life. This argument uses the fact that the region began empty.
+
+Both rules discard response points containing a friendly stone in any
+supplied prior board. Each retained point is also free of friendly stones
+before and after the extension, and remains so during the opponent's turn.
+A response there cannot repeat any of those positions.
+
 ## Immediate capture
 
 For `last-liberty` the attacker plays the only point in `L(T)`. The verifier

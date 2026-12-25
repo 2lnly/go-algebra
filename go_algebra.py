@@ -13,7 +13,8 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
+MIAI_RULES = frozenset({"miai-connect", "miai-split"})
 
 
 COLUMNS = "ABCDEFGHJKLMNOPQRSTUVWXYZ"
@@ -538,6 +539,18 @@ def capture_candidates(diagram: Diagram) -> frozenset[int]:
     )
 
 
+def miai_witness(diagram: Diagram, proof: MoveProof, after: Board) -> frozenset[int]:
+    """Return independently usable responses, without playing any of them."""
+    from go_eye_miai import splits
+    from go_miai import bridges
+
+    if proof.rule == "miai-connect":
+        return bridges(diagram, proof.move, after, proof.support)
+    if proof.rule == "miai-split" and proof.support is None:
+        return splits(diagram, proof.move, after)
+    return frozenset()
+
+
 def verify_move_proof(diagram: Diagram, proof: MoveProof) -> bool:
     """Check rule hypotheses and its witness; never examine an opponent reply."""
     try:
@@ -545,6 +558,11 @@ def verify_move_proof(diagram: Diagram, proof: MoveProof) -> bool:
         if proof.goal != ("live" if target.color == diagram.to_play else "kill"):
             return False
         after = play_once(diagram, proof.move)
+        if proof.rule in MIAI_RULES:
+            return (
+                proof.goal == "live" and proof.life is None and len(proof.eyespace) >= 2
+                and proof.eyespace == miai_witness(diagram, proof, after)
+            )
         if proof.goal == "kill":
             if proof.rule == "last-liberty":
                 return target.liberties == {proof.move} and all(
@@ -656,6 +674,29 @@ def find_moves(diagram: Diagram) -> Recommendation:
             MoveProof("shared-liberties", p, goal, target.liberties, support=enemy_life)
             for p in sorted(wall_points(diagram, target, enemy_life))
         )
+    result = check_candidates(diagram, goal, candidates)
+    if goal == "live" and not result.moves:
+        from go_eye_miai import split_candidates
+        from go_miai import connection_candidates
+
+        # An immediate proof always takes priority over a strategy that
+        # requires another friendly play. Both start on the input board.
+        fallback = [
+            MoveProof("miai-connect", p, goal, support=friendly)
+            for p in sorted(connection_candidates(diagram, friendly))
+        ]
+        fallback.extend(MoveProof("miai-split", p, goal) for p in sorted(split_candidates(diagram)))
+        if fallback:
+            second = check_candidates(diagram, goal, fallback)
+            failures = () if second.moves else tuple(dict.fromkeys(result.rejected + second.rejected))
+            result = replace(second, candidates_checked=result.candidates_checked + second.candidates_checked,
+                             rejected=failures)
+    return result
+
+
+def check_candidates(diagram: Diagram, goal: str, candidates: list[MoveProof]) -> Recommendation:
+    """Certify one class of candidates and transport successes by symmetry."""
+    board, target = diagram.board, target_chain(diagram)
     accepted, rejected = [], []
     successful_moves: set[int] = set()
     checked = 0
@@ -667,7 +708,9 @@ def find_moves(diagram: Diagram) -> Recommendation:
         checked += 1
         try:
             after = play_once(diagram, candidate.move)
-            if goal == "live":
+            if candidate.rule in MIAI_RULES:
+                candidate = replace(candidate, eyespace=miai_witness(diagram, candidate, after))
+            elif goal == "live":
                 life, _ = certify_life(after, target.color)
                 candidate = MoveProof(
                     candidate.rule, candidate.move, candidate.goal,
@@ -685,6 +728,8 @@ def find_moves(diagram: Diagram) -> Recommendation:
         except ValueError as error:
             rejected.append(f"{board.coord(candidate.move)}: {error}")
     status = f"PROVEN_{goal.upper()}_MOVE" if accepted else "UNRESOLVED"
+    if accepted and accepted[0].rule in MIAI_RULES:
+        status = "PROVEN_MIAI_MOVE"
     notes = []
     if not accepted:
         notes.append("No implemented structural rule produced a verified winning move.")
@@ -693,11 +738,13 @@ def find_moves(diagram: Diagram) -> Recommendation:
                 notes.append("A kill proof needs to exclude repetition of earlier invasions in the chamber.")
             notes.append("Check for escape liberties, an unsupported eyespace, or a wall that could fall before capture.")
         else:
-            notes.append("A living move must yield a pass-life certificate; moves requiring later replies remain unresolved.")
+            notes.append("Neither immediate pass-life nor two independent safe responses could be established.")
     return Recommendation(status, goal, tuple(sorted(accepted, key=lambda p: p.move)), checked, tuple(dict.fromkeys(rejected)), tuple(notes), reused)
 
 
 RULE_REASONS = {
+    "miai-connect": "The extended chain has two ways to connect to living stones. After the opponent plays, connect at a listed point that remains empty.",
+    "miai-split": "The enclosed region has two ways to split into eyes. After the opponent plays, split at a listed point that remains empty.",
     "extend-eye": "Extending the target covers every missing liberty in the region. The resulting chain is pass-alive.",
     "bulky-nakade": "Taking the hub of this bulky five or rabbity six lets the attacker cover the opposite corner and force capture.",
     "liberty-race": "The wall has more outside liberties than the defender can fill before this sealed eyespace falls.",
@@ -714,10 +761,11 @@ RULE_REASONS = {
 }
 
 
-def move_report(diagram: Diagram) -> dict:
+def move_report(diagram: Diagram, recommendation: Recommendation | None = None) -> dict:
     from go_formats import SCHEMA, certificate_to_json, position_to_json
 
-    recommendation = find_moves(diagram)
+    if recommendation is None:
+        recommendation = find_moves(diagram)
     board = diagram.board
 
     def coordinates(points: frozenset[int]) -> list[str]:
@@ -769,6 +817,8 @@ def print_moves(diagram: Diagram, report: dict | None = None) -> None:
     for proof in report["moves"]:
         print(f"  Play {proof['move']} [{proof['rule']}]")
         print(f"    {proof['reason']}")
+        if proof["rule"] in MIAI_RULES:
+            print("    Response points · " + ", ".join(proof["eyespace"]))
     for reason in report["rejected_candidates"]:
         print(f"  Rejected: {reason}")
     if report["status"] == "UNRESOLVED":

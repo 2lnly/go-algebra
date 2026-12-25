@@ -1,6 +1,6 @@
 # Go Algebra Lab
 
-Version 0.4.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.5.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 A mathematical Go life/death rule engine with **no move-sequence search,
 neural networks, training data, or learned evaluations**.
@@ -42,6 +42,7 @@ python3 go_algebra.py demo
 python3 go_algebra.py solve examples/sealed_three.txt --target A7 --turn black
 python3 go_algebra.py solve examples/sealed_three.txt --target A7 --turn white
 python3 go_algebra.py solve examples/connect_to_life.txt --target C3
+python3 go_algebra.py solve examples/miai_connect.txt --target F3
 python3 go_algebra.py solve examples/capture.txt --target C3 --json
 python3 go_algebra.py solve examples/sealed_three.sgf --target A7 --output proof.json --sgf-out result.sgf
 python3 go_algebra.py verify proof.json
@@ -56,7 +57,7 @@ python3 benchmark.py --symmetries
 
 GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
 and 3.13 for pushes and pull requests. The project uses only Python's standard
-library. The 35 authored regression cases cover 280 checks under all eight
+library. The 40 authored regression cases cover 320 checks under all eight
 symmetries. They measure performance on these specific positions, including
 expected refusals. They cannot estimate accuracy on arbitrary tsumego.
 
@@ -69,6 +70,12 @@ save a target of your color, or kill a target of the opposite color.
 On `sealed_three.txt`, Black to play returns **C6 to live**, and White to play
 returns **C6 to kill**. The same vital point has different consequences depending
 on who occupies it.
+
+Try **Miai connect** to see a different kind of solution. Black plays **F4**,
+leaving **F5** and **E4** as two ways to join a living chain. White can block
+at most one. Black must use a remaining connection on the next turn to secure
+life. The preview shows those choices as blue squares. The solver proves this
+from the shared liberties alone.
 
 **Every diagram is an entire board.** Its outer edges are real Go board edges.
 Cropping a 19×19 puzzle into a 5×5 board changes its liberties and can change the
@@ -85,6 +92,8 @@ rejects zero-liberty chains but does not reconstruct a legal move history.
 | Capture to live | Last liberties of nearby opposing chains in atari | The capture gives the target a life certificate. |
 | Capture at the last liberty | The target's sole liberty | The move is legal and actually removes the target. |
 | Extend an eye | A liberty next to every uncovered empty point in a region | The resulting chain has two certified vital regions. |
+| Miai connection | An extension toward living stones | At least two ways to connect remain outside the supporting regions. |
+| Miai split | An extension sealing a region, sometimes by capture | The enclosed region has two safe cuts, either of which secures eyes. |
 | Star nakade | The center of an eyespace graph `K1,k`, with 2–4 leaves | The chamber is sealed, its leaves are target liberties, and the wall is secure. |
 | Small-eye capture | Points in a sealed one- or two-point chamber | The decreasing-size capture theorem applies. |
 | Square-four capture | Corners of a sealed four-cycle | The square-four theorem applies with a safe outside wall. |
@@ -156,6 +165,7 @@ must differ from the input and from one another.
 | Result | Meaning |
 | --- | --- |
 | `PROVEN_LIVE_MOVE` | A recommended move makes the target pass-alive immediately. |
+| `PROVEN_MIAI_MOVE` | Life can be forced with one further friendly play. Respond at a free point in the move's `eyespace` list. |
 | `PROVEN_KILL_MOVE` | The move captures the target or a structural rule proves that capture can be forced. |
 | `TARGET_ALREADY_ALIVE` | A current structural certificate proves pass-life. |
 | `UNRESOLVED` | No rule proves a move. The position might still have a solution. |

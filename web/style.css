@@ -72,6 +72,7 @@ select { max-width: 100%; padding: 6px; background: none; font: bold 25px Georgi
 .mark.played { width: 38%; height: 38%; background: #26aa8e }
 .mark.eye { width: 30%; height: 30%; border-radius: 50%; background: #15715f; box-shadow: 0 0 0 3px #fff6 }
 .mark.ko { border: 2px solid var(--accent); width: 48%; height: 48% }
+.mark.response { width: 43%; height: 43%; border: 2px solid white; background: #215ca9; border-radius: 12% }
 .mark.removed { background: var(--accent); clip-path: polygon(12% 0,50% 38%,88% 0,100% 12%,62% 50%,100% 88%,88% 100%,50% 62%,12% 100%,0 88%,38% 50%,0 12%) }
 @media (hover: hover) { .point:hover:enabled { box-shadow: inset 0 0 0 2px var(--green) } }
 .tools { margin: 22px 0 11px; flex-wrap: wrap }

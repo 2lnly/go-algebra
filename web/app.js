@@ -4,6 +4,8 @@ const $ = id => document.getElementById(id);
 const columns = "ABCDEFGHJKLMNOPQRSTUVWXYZ";
 const color = { X: "Black", O: "White", ".": "Empty" };
 const rules = {
+  "miai-connect": "Two ways to connect",
+  "miai-split": "Two ways to make eyes",
   "split-eyespace": "Split the eyespace",
   "connect-to-life": "Connect to a living chain",
   "extend-eye": "Extend the eye",
@@ -67,6 +69,7 @@ function draw() {
   const rows = view?.rows || puzzle.rows;
   const n = rows.length;
   const eyes = new Set(view?.eyes.flat());
+  const responses = new Set(view && report.status === "PROVEN_MIAI_MOVE" ? report.moves[choice].eyespace : []);
   const active = document.activeElement;
   const focus = active?.classList.contains("point") ? active.dataset.coord : null;
   board.style.setProperty("--n", n);
@@ -90,7 +93,8 @@ function draw() {
     button.dataset.coord = name;
     if (cell !== ".") button.append(node("span", "", "stone " + cell));
     let mark = "";
-    if (view?.captured.includes(name)) mark = "removed";
+    if (responses.has(name)) mark = "response";
+    else if (view?.captured.includes(name)) mark = "removed";
     else if (name === puzzle.target) mark = "target";
     else if (name === move) mark = preview ? "played" : "move";
     else if (eyes.has(name)) mark = "eye";
@@ -127,7 +131,8 @@ function draw() {
   };
   const changes = [];
   if (eyes.size) changes.push("Green dots show vital regions.");
-  if (view?.captured.length) changes.push("Crosses show captures.");
+  if (responses.size) changes.push("Blue squares show safe replies.");
+  if (view?.captured.some(name => !responses.has(name))) changes.push("Crosses show captures.");
   setText("hint", preview ? "One-move preview. " + changes.join(" ") + " Click to return." : hints[tool]);
 }
 
@@ -136,6 +141,7 @@ function render(message = "") {
   const move = report?.moves[choice];
   const view = report?.previews[choice];
   const alive = report?.status === "TARGET_ALREADY_ALIVE";
+  const miai = report?.status === "PROVEN_MIAI_MOVE";
   const verified = Boolean(move || alive);
   const turn = color[puzzle.turn];
   const verb = report?.goal === "live" ? "live" : "kill";
@@ -144,7 +150,7 @@ function render(message = "") {
       " chain at " + puzzle.target + " · " + count + (count === 1 ? " stone" : " stones") : "";
   const hasTarget = Boolean(puzzle.target);
   $("status").classList.toggle("pending", !verified);
-  setText("status", move ? turn + " to " + verb : alive ? "Life certified" :
+  setText("status", miai ? turn + " to live · Reply needed" : move ? turn + " to " + verb : alive ? "Life certified" :
     report ? "Unresolved" : message ? "Check position" : "Board setup");
   setText("headline", move ? "Play " + move.move : alive ? "Already alive" :
     report ? "No proof yet" : message ? "Invalid setup" : hasTarget ? "Checking…" : "Select a target");
@@ -177,6 +183,7 @@ function render(message = "") {
   if (!verified) why = "None of the current rules proves a winning move here. The puzzle may still have a solution.";
   setText("why", why);
   const evidence = [];
+  if (miai) evidence.push("Miai · " + move.eyespace.join(" or "));
   if (view?.eyes.length) evidence.push("Vital regions · " + view.eyes.map(group => group.join(", ")).join(" / "));
   if (view?.captured.length) evidence.push("Captured · " + view.captured.join(", "));
   if (!evidence.length && move?.eyespace.length) evidence.push("Key points · " + move.eyespace.join(", "));

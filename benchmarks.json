@@ -1,6 +1,11 @@
 {
   "description": "Authored structural regressions, not a representative tsumego strength benchmark.",
   "cases": [
+    {"id":"miai-connect","file":"examples/miai_connect.txt","target":"F3","turn":"X","status":"PROVEN_MIAI_MOVE","moves":["F4"]},
+    {"id":"miai-split","file":"examples/miai_split.txt","target":"A7","turn":"X","status":"PROVEN_MIAI_MOVE","moves":["B5"]},
+    {"id":"miai-capture","file":"examples/miai_capture.txt","target":"A7","turn":"X","status":"PROVEN_MIAI_MOVE","moves":["B5"]},
+    {"id":"miai-ring","file":"examples/miai_ring.txt","target":"A5","turn":"X","status":"PROVEN_MIAI_MOVE","moves":["C4","B3","D3","C2"]},
+    {"id":"miai-ko","file":"examples/miai_connect.txt","target":"F3","turn":"X","ko":"F4","status":"UNRESOLVED","moves":[]},
     {"id":"bulky-five-kill","file":"examples/bulky_five.txt","target":"A7","turn":"O","status":"PROVEN_KILL_MOVE","moves":["C6"]},
     {"id":"rabbity-six-kill","file":"examples/rabbity_six.txt","target":"A7","turn":"O","status":"PROVEN_KILL_MOVE","moves":["C5"]},
     {"id":"bulky-five-live","file":"examples/bulky_five.txt","target":"A7","turn":"X","status":"PROVEN_LIVE_MOVE","moves":["C6"]},

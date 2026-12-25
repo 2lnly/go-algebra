@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from go_algebra import (
-    VERSION, Board, Certificate, Diagram, MoveProof, RULE_REASONS,
+    VERSION, Board, Certificate, Diagram, MoveProof, MIAI_RULES, RULE_REASONS,
     play_once, verify_certificate, verify_move_proof,
 )
 
@@ -197,12 +197,15 @@ def verify_bundle(bundle: object, expected: Diagram | None = None) -> dict:
         if diagram.target not in certificate.chains or not verify_certificate(board, certificate):
             raise ValueError("The current life certificate failed verification.")
         return {"valid": True, "claims_verified": 1, "message": "Verified the target's current life certificate."}
-    if status != f"PROVEN_{goal.upper()}_MOVE" or not moves:
+    miai = status == "PROVEN_MIAI_MOVE" and goal == "live"
+    if (not miai and status != f"PROVEN_{goal.upper()}_MOVE") or not moves:
         raise ValueError("Winning status requires at least one matching move proof.")
     seen = set()
     for value in moves:
         if not isinstance(value, dict) or not isinstance(value.get("rule"), str) or value["rule"] not in RULE_REASONS:
             raise ValueError("Unknown move rule.")
+        if miai != (value["rule"] in MIAI_RULES):
+            raise ValueError("Miai requires a distinct status and a matching response proof.")
         if set(value) - {"move", "rule", "reason", "eyespace", "life_certificate_after_move", "support_certificate_before_move"}:
             raise ValueError("Unknown field in move proof.")
         point = point_from_json(board, value.get("move"))
@@ -525,5 +528,10 @@ def export_sgf(diagram: Diagram, report: dict) -> str:
     for move in report["moves"]:
         color = "B" if diagram.to_play == "X" else "W"
         point = coord(board.point(move["move"]))
-        variants.append(f"(;{color}[{point}]C[{escape(move['rule'] + ': ' + move['reason'])}])")
+        comment = move["rule"] + " · " + move["reason"]
+        marks = ""
+        if move["rule"] in MIAI_RULES:
+            comment += " Response points · " + ", ".join(move["eyespace"])
+            marks = "SQ" + "".join(f"[{coord(board.point(p))}]" for p in move["eyespace"])
+        variants.append(f"(;{color}[{point}]{marks}C[{escape(comment)}])")
     return "(;" + properties + "".join(variants) + ")\n"

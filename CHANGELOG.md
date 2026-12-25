@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0
+
+- Prove life by two independent connections or two eyespace cuts.
+  The new `PROVEN_MIAI_MOVE` result requires a follow-up response.
+  Immediate pass-life certificates retain priority.
+- Verify the response set and repetition conditions in proof JSON.
+  Show responses in the terminal, as squares in SGF and in board previews.
+- Add five regression cases, bringing the symmetry suite to 320 checks.
+
 ## 0.4.0
 
 - Add a local browser editor with setup tools, undo, rotation and reflection.

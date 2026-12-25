@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
-VERSION = "0.8.0"
+VERSION = "0.9.0"
 MIAI_RULES = frozenset({"miai-connect", "miai-split"})
 
 
@@ -309,14 +309,15 @@ class Diagram:
         return min(self.transformed(g).key() for g in range(8))
 
     def symmetry_report(self) -> dict:
-        orbit = {self.transformed(g).key() for g in range(8)}
-        stabilizer = [g for g in range(8) if self.transformed(g) == self]
+        original = self.key()
+        keys = [original] + [self.transformed(g).key() for g in range(1, 8)]
+        stabilizer = [g for g, key in enumerate(keys) if key == original]
         return {
             "group": "D4 (order 8)",
-            "distinct_orientations": len(orbit),
+            "distinct_orientations": len(set(keys)),
             "stabilizer_size": len(stabilizer),
             "stabilizer": [SYMMETRIES[g] for g in stabilizer],
-            "canonical_key": self.canonical_key(),
+            "canonical_key": min(keys),
         }
 
 

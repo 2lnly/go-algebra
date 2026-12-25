@@ -194,6 +194,12 @@ function render(message = "") {
   setText("evidence", evidence.join("   "));
   const stats = $("stats");
   stats.replaceChildren();
+  const {distinct_orientations: n, stabilizer_size: k, stabilizer} = report.symmetry;
+  setText("orbit", "D₄ has eight symmetries. This puzzle has " + n + (n === 1 ? " orientation" : " orientations") +
+    " and " + k + (k === 1 ? " symmetry preserves" : " symmetries preserve") +
+    " the board and marked chain. " + n + " × " + k + " = 8.");
+  setText("fixing", "Stabilizer · " + stabilizer.join(", ") + ". Including color swaps gives " +
+    (2*n) + " equivalent positions.");
   const details = [
     ["Board", puzzle.rows.length + " × " + puzzle.rows.length],
     ["Candidate checks", report.candidates_checked],
@@ -287,6 +293,11 @@ function save(name, contents, type) {
 
 $("rotate").onclick = () => transform(true);
 $("flip").onclick = () => transform(false);
+$("swap").onclick = () => {
+  const invert = c => c === "X" ? "O" : "X";
+  const rows = puzzle.rows.map(row => row.replace(/[XO]/g, invert));
+  change({...position(), rows, turn:invert(puzzle.turn)});
+};
 $("undo").onclick = () => {
   if (!undo.length) return;
   const previous = undo.pop();
@@ -332,7 +343,7 @@ $("load").onclick = async () => {
   }
 };
 $("proof").onclick = () => {
-  const {previews, ...bundle} = report;
+  const {previews, symmetry, ...bundle} = report;
   save("proof.json", JSON.stringify(bundle, null, 2) + "\n", "application/json");
 };
 $("sgf").onclick = async () => {

@@ -199,6 +199,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(export_sgf(diagram, report).encode("utf-8"), "application/x-go-sgf")
                 return
             report["previews"] = [preview(diagram, proof) for proof in report["moves"]]
+            report["symmetry"] = {
+                key: value for key, value in diagram.symmetry_report().items()
+                if key != "canonical_key"
+            }
             self.send_json(report)
         except ValueError as error:
             self.send_error(400, str(error))

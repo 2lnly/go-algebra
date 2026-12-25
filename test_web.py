@@ -94,12 +94,23 @@ class WebUI(unittest.TestCase):
         self.assertEqual(preview["rows"][2], ".X.X.")
         self.assertEqual(preview["eyes"], [])
         square = self.request("/api/solve", puzzle("symmetric_square", "A4", "O"))
+        self.assertEqual(square["symmetry"]["distinct_orientations"], 1)
+        self.assertEqual(square["symmetry"]["stabilizer_size"], 8)
+        self.assertEqual(len(square["symmetry"]["stabilizer"]), 8)
+        self.assertNotIn("canonical_key", square["symmetry"])
         self.assertEqual(len(square["moves"]), 4)
         self.assertEqual(len(square["previews"]), 4)
         for proof, item in zip(square["moves"], square["previews"]):
             board = go_web.board_from_rows(item["rows"])
             self.assertEqual(board.cells.count("O"), 1)
             self.assertEqual(board.cells[board.point(proof["move"])], "O")
+
+    def test_ko_breaks_editor_symmetry(self):
+        marked = puzzle("symmetric_square", "A4", "O")
+        restricted = self.request("/api/solve", {**marked, "ko": "B3"})
+        symmetry = restricted["symmetry"]
+        self.assertEqual((symmetry["distinct_orientations"], symmetry["stabilizer_size"]), (4, 2))
+        self.assertNotIn("B3", {move["move"] for move in restricted["moves"]})
 
     def test_import_uses_only_setup_and_never_reads_a_local_path(self):
         source = (EXAMPLES / "marked_setup.sgf").read_text(encoding="utf-8")

@@ -416,6 +416,31 @@ input. Reusing an unresolved result proves nothing about life or death.
 The folder verifier recomputes orbit membership and checks the supplied
 claims without calling the solver.
 
+### Counting puzzles with Burnside's lemma
+
+For the finite set of marked diagrams on a fixed board size, count the
+inputs left unchanged by each group element. A diagram includes the
+**entire target chain** and the player to move. Exchanging colors changes
+the turn, so each of the eight elements involving a swap fixes zero inputs.
+For each purely geometric element, the grid and the target chain must both
+map to themselves.
+
+Burnside's lemma gives the number of orbits as the average of these fixed
+counts. To see why, count pairs of a diagram and a symmetry fixing it.
+Each diagram contributes its stabilizer size, so each orbit contributes
+exactly 16 pairs by orbit–stabilizer. On 3×3 boards with no ko or prior
+history the calculation in `audit_small.py` gives
+
+```text
+(78,244 + 20 + 228 + 20 + 1,324 + 1,148 + 1,324 + 1,148) / 16 = 5,216
+```
+
+The audit compares this count with direct canonicalization. It independently
+generates the coordinates for each orientation and checks that status and
+the set of suggested points agree within each orbit.
+
+### Verifying a single puzzle
+
 `solve` with `--output result.json` records the input and its witnesses.
 `verify result.json` checks the embedded position, status, objective,
 and individual move claims, including transported proofs. It never calls

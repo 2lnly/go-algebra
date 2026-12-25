@@ -26,5 +26,7 @@ jobs:
         run: python -m unittest discover -v
       - name: Check regression corpus in all orientations
         run: python benchmark.py --symmetries --repeat 1
+      - name: Check all small diagrams and compare orbit counts with Burnside's lemma
+        run: python audit_small.py
       - name: Run the demo
         run: python go_algebra.py demo

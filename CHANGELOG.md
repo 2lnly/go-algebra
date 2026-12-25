@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0
+
+- Add an exhaustive static audit of all 2×2 and 3×3 setups to CI.
+  Check independent chains and liberties, every proof, equivalent move
+  sets and the orbit count from Burnside's lemma.
+- Show the board's orbit and stabilizer under **Proof details** and add
+  a color-and-turn swap to the editor. Compute the symmetry report in
+  one pass over the eight orientations.
+
 ## 0.8.0
 
 - Distinguish forced capture with the defender to move from an unresolved

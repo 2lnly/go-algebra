@@ -1,6 +1,6 @@
 # Go Algebra Lab
 
-Version 0.8.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.9.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 A mathematical Go life/death rule engine with **no move-sequence search,
 neural networks, training data, or learned evaluations**.
@@ -35,6 +35,11 @@ scripts and keeps edits in memory until the page closes or reloads.
 4. Download a proof or save an SGF puzzle with the recommendations as
    variations. Ko restrictions require JSON. Use the CLI for game history.
 
+Try **Symmetric square** and open **Proof details**. All eight symmetries
+preserve the marked chain, even though the triangle may change corners.
+Mark B3 as a forbidden ko point and just two symmetries remain. Use
+**Swap colors and turn** to see the same puzzle from the other side.
+
 ## Command line
 
 ```bash
@@ -54,6 +59,7 @@ python3 go_algebra.py symmetries examples/straight_three.txt
 python3 go_algebra.py analyze examples/two_eyes.txt --json
 python3 -m unittest -v
 python3 benchmark.py --symmetries
+python3 audit_small.py
 ```
 
 GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
@@ -61,6 +67,25 @@ and 3.13 for pushes and pull requests. The project uses only Python's standard
 library. The 47 authored regression cases cover 376 checks under all eight
 symmetries. They measure performance on these specific positions, including
 expected refusals. They cannot estimate accuracy on arbitrary tsumego.
+
+### Exhaustive small-board check
+
+`audit_small.py` enumerates **starting grids** only. It independently
+computes chains and liberties, excludes zero-liberty setups, then checks
+every target chain with either side to play and no ko or history. These
+counts include diagrams without a reconstructed legal game history.
+
+| Size | All grids | Valid setups | Marked inputs | Distinct up to symmetry and color | Unresolved inputs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2×2 | 81 | 57 | 176 | 16 | 16 |
+| 3×3 | 19,683 | 12,675 | 78,244 | 5,216 | 46,552 |
+
+The audit checks every submitted proof and compares the solver's results
+across each orbit. It also counts orbits independently by Burnside's lemma
+([details](RULES.md#counting-puzzles-with-burnsides-lemma)). Consistency
+checks cannot establish the correct answer to an unresolved position.
+
+## Board input
 
 Input is a square text board: `X` is Black, `O` is White, `.` is empty.
 Coordinates start at A1 at the bottom left; column I is skipped.

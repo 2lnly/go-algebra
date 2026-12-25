@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 MIAI_RULES = frozenset({"miai-connect", "miai-split"})
 
 
@@ -389,6 +389,14 @@ class MoveProof:
 
 
 @dataclass(frozen=True)
+class CaptureProof:
+    """The opponent can force capture even with the target owner to move."""
+    rule: str
+    area: frozenset[int]
+    support: Certificate | None
+
+
+@dataclass(frozen=True)
 class Recommendation:
     status: str
     goal: str
@@ -397,18 +405,26 @@ class Recommendation:
     rejected: tuple[str, ...] = ()
     notes: tuple[str, ...] = ()
     symmetry_reused: int = 0
+    capture: CaptureProof | None = None
+
+
+def transform_certificate(source: Certificate | None, size: int, symmetry: int) -> Certificate | None:
+    if source is None:
+        return None
+    mapping = permutation(size, symmetry)
+    def points(group: frozenset[int]) -> frozenset[int]:
+        return frozenset(mapping[p] for p in group)
+    return Certificate(source.color, tuple(map(points, source.chains)), tuple(map(points, source.regions)))
 
 
 def transform_move_proof(proof: MoveProof, size: int, symmetry: int) -> MoveProof:
     """Transport a witness through a board symmetry, without applying a move."""
     mapping = permutation(size, symmetry)
-    def points(source: frozenset[int]) -> frozenset[int]:
-        return frozenset(mapping[p] for p in source)
-    def certificate(source: Certificate | None) -> Certificate | None:
-        if source is None:
-            return None
-        return Certificate(source.color, tuple(points(c) for c in source.chains), tuple(points(r) for r in source.regions))
-    return MoveProof(proof.rule, mapping[proof.move], proof.goal, points(proof.eyespace), certificate(proof.life), certificate(proof.support))
+    return replace(
+        proof, move=mapping[proof.move], eyespace=frozenset(mapping[p] for p in proof.eyespace),
+        life=transform_certificate(proof.life, size, symmetry),
+        support=transform_certificate(proof.support, size, symmetry),
+    )
 
 
 def target_chain(diagram: Diagram) -> Chain:
@@ -669,6 +685,61 @@ def verify_move_proof(diagram: Diagram, proof: MoveProof) -> bool:
         return False
 
 
+CAPTURE_REASONS = {
+    "small-chamber": "The target has at most two adjacent points. Filling one leaves at most one liberty, and the opponent can force capture even after a pass.",
+    "closed-square": "Taking any corner leaves a three-point path. The opponent can take its middle. Passing leaves the whole square open to invasion.",
+    "occupied-hub": "An invader holds the center. Every defense inside the chamber consumes a leaf, and the opponent can force capture in the shrinking space.",
+    "closed-wall": "A living wall seals every exit. Even moving first, the target can keep at most one small internal eye.",
+}
+
+
+def capture_rule(diagram: Diagram, area: frozenset[int], support: Certificate | None) -> str | None:
+    """Check a static certificate for the defender-to-play case.
+
+    The extra defending turn is covered by a shape argument. Races and
+    other attacker-first theorems do not establish this stronger claim.
+    """
+    board, target = diagram.board, target_chain(diagram)
+    if target.color != diagram.to_play or not area:
+        return None
+    attacker = replace(diagram, to_play="O" if target.color == "X" else "X", ko=None)
+    if area == target.liberties and wall_points(attacker, target, support):
+        return "closed-wall"
+    if len(area) > 5 or not sealed_chamber(attacker, area, support):
+        return None
+    if support is not None and (any(r & area for r in support.regions)
+                                or not board.boundary(target.stones) - area):
+        return None
+    if len(area) <= 2 and board.empty_in(area) <= target.liberties:
+        return "small-chamber"
+    if len(area) == 4 and area == target.liberties and all(
+        len(area.intersection(adjacency(board.size)[p])) == 2 for p in area
+    ):
+        return "closed-square"
+    center = star_center(board, area)
+    if center is not None and board.cells[center] == attacker.to_play and area - {center} == target.liberties:
+        return "occupied-hub"
+    return None
+
+
+def forced_capture(diagram: Diagram, target: Chain) -> CaptureProof | None:
+    board = diagram.board
+    opponent = "O" if target.color == "X" else "X"
+    wall, _ = certify_life(board, opponent, exclude=target.liberties)
+    areas = [target.liberties]
+    areas.extend(r for r in board.regions(target.color) if target.liberties < r and len(r) <= 5)
+    for area in areas:
+        support = wall if board.boundary(target.stones) - area else None
+        # A wall may touch only the target's liberties, with no direct
+        # contact to the target. Its independent certificate is still needed.
+        if area == target.liberties and wall.chains and board.boundary(target.stones | area):
+            support = wall
+        rule = capture_rule(diagram, area, support)
+        if rule:
+            return CaptureProof(rule, area, support)
+    return None
+
+
 def find_moves(diagram: Diagram) -> Recommendation:
     """Derive candidate moves from graph rules, then check certificates.
 
@@ -680,6 +751,10 @@ def find_moves(diagram: Diagram) -> Recommendation:
     friendly, _ = certify_life(board, target.color)
     if target.stones in friendly.chains:
         return Recommendation("TARGET_ALREADY_ALIVE", goal, ())
+    if goal == "live":
+        loss = forced_capture(diagram, target)
+        if loss is not None:
+            return Recommendation("FORCED_CAPTURE", goal, (), capture=loss)
     candidates: list[MoveProof] = []
     regions = board.regions(target.color)
     if goal == "live":
@@ -862,6 +937,7 @@ def move_report(diagram: Diagram, recommendation: Recommendation | None = None) 
     def certificate_json(certificate: Certificate | None) -> dict | None:
         return certificate_to_json(board, certificate)
 
+    capture = recommendation.capture
     return {
         "schema": SCHEMA,
         "engine_version": VERSION,
@@ -870,6 +946,11 @@ def move_report(diagram: Diagram, recommendation: Recommendation | None = None) 
         "goal": recommendation.goal,
         "to_play": "Black" if diagram.to_play == "X" else "White",
         "target": coordinates(diagram.target),
+        "capture_certificate": {
+            "rule": capture.rule, "area": coordinates(capture.area),
+            "support": certificate_json(capture.support),
+        } if capture is not None else None,
+        "capture_reason": CAPTURE_REASONS[capture.rule] if capture else None,
         "life_certificate_now": certificate_json(certify_life(board, board.cells[min(diagram.target)])[0])
             if recommendation.status == "TARGET_ALREADY_ALIVE" else None,
         "method": "Graph rules and single-move certificate checks; no move-sequence search",
@@ -902,6 +983,9 @@ def print_moves(diagram: Diagram, report: dict | None = None) -> None:
     report = move_report(diagram) if report is None else report
     print(diagram.board.render())
     print(f"\n{report['to_play']} to {report['goal']}: {report['status']}")
+    if report.get("capture_certificate"):
+        print("  No saving move. " + report["capture_reason"])
+        print("  Capture area · " + ", ".join(report["capture_certificate"]["area"]))
     for proof in report["moves"]:
         print(f"  Play {proof['move']} [{proof['rule']}]")
         print(f"    {proof['reason']}")

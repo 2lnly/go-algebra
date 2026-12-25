@@ -14,7 +14,7 @@ from pathlib import Path
 
 from go_algebra import (
     VERSION, Board, Certificate, Diagram, MoveProof, MIAI_RULES, RULE_REASONS,
-    play_once, verify_certificate, verify_move_proof,
+    capture_rule, play_once, verify_certificate, verify_move_proof,
 )
 
 SCHEMA = "go-algebra-proof-v1"
@@ -186,6 +186,18 @@ def verify_bundle(bundle: object, expected: Diagram | None = None) -> dict:
         raise ValueError("Proof moves must be a list no longer than the number of empty points.")
     if status != "TARGET_ALREADY_ALIVE" and bundle.get("life_certificate_now") is not None:
         raise ValueError("Only an already-alive claim can include a current life certificate.")
+    capture = bundle.get("capture_certificate")
+    if status == "FORCED_CAPTURE":
+        if (moves or goal != "live" or not isinstance(capture, dict)
+                or set(capture) != {"rule", "area", "support"} or not isinstance(capture["rule"], str)):
+            raise ValueError("Forced capture requires a defender-to-play certificate and no moves.")
+        area = points_from_json(board, capture["area"])
+        support = certificate_from_json(board, capture["support"])
+        if capture_rule(diagram, area, support) != capture["rule"]:
+            raise ValueError("The forced capture certificate failed verification.")
+        return {"valid": True, "claims_verified": 1, "message": "Verified forced capture even with the defender to play."}
+    if capture is not None:
+        raise ValueError("Only forced capture can include a capture certificate.")
     if status == "UNRESOLVED":
         if moves:
             raise ValueError("An unresolved result cannot claim winning moves.")
@@ -523,7 +535,8 @@ def export_sgf(diagram: Diagram, report: dict) -> str:
             properties += prop + values
     if diagram.target:
         properties += "TR" + "".join(f"[{coord(p)}]" for p in sorted(diagram.target))
-    properties += "C[" + escape(report["status"] + ". Structural rules; no move-sequence search. Target stones are marked.") + "]"
+    message = report["status"] + ". " + (report.get("capture_reason") or "Target stones are marked.")
+    properties += "C[" + escape(message) + "]"
     variants = []
     for move in report["moves"]:
         color = "B" if diagram.to_play == "X" else "W"

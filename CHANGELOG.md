@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.0
+
+- Distinguish forced capture with the defender to move from an unresolved
+  puzzle. Certify sealed one- and two-point chambers, a closed square,
+  an invaded star and targets contained by independent living walls.
+- Verify the outcome without playing any move. Transform the area and
+  supporting chains for equivalent SGFs. The editor explains why the
+  target cannot be saved.
+- Check all claim types in the benchmark, including positions with no
+  recommended move. Exercise 47 cases across 376 orientations and check
+  folder proof transport on 720 generated SGFs.
+
 ## 0.7.0
 
 - Prove connected invasions in sealed chambers up to seven points.

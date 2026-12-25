@@ -38,11 +38,14 @@
     {"id":"invaded-eyes-alive","file":"examples/invaded_eyes.txt","target":"A5","turn":"X","status":"TARGET_ALREADY_ALIVE","moves":[]},
     {"id":"join-two-eyes","file":"examples/join_eyes.txt","target":"A7","turn":"X","status":"PROVEN_LIVE_MOVE","moves":["D7","D6","D5"]},
     {"id":"two-point-kill","file":"examples/sealed_two.txt","target":"A7","turn":"O","status":"PROVEN_KILL_MOVE","moves":["B6","C6"]},
-    {"id":"two-point-no-life-proof","file":"examples/sealed_two.txt","target":"A7","turn":"X","status":"UNRESOLVED","moves":[]},
+    {"id":"two-point-lost","file":"examples/sealed_two.txt","target":"A7","turn":"X","status":"FORCED_CAPTURE","moves":[]},
     {"id":"square-four-kill","file":"examples/sealed_square.txt","target":"A7","turn":"O","status":"PROVEN_KILL_MOVE","moves":["B6","C6","B5","C5"]},
-    {"id":"square-four-no-life-proof","file":"examples/sealed_square.txt","target":"A7","turn":"X","status":"UNRESOLVED","moves":[]},
+    {"id":"square-four-lost","file":"examples/sealed_square.txt","target":"A7","turn":"X","status":"FORCED_CAPTURE","moves":[]},
     {"id":"continue-nakade","file":"examples/finish_nakade.txt","target":"A7","turn":"O","status":"PROVEN_KILL_MOVE","moves":["B6","D6"]},
-    {"id":"invaded-three-no-life-proof","file":"examples/finish_nakade.txt","target":"A7","turn":"X","status":"UNRESOLVED","moves":[]},
+    {"id":"invaded-three-lost","file":"examples/finish_nakade.txt","target":"A7","turn":"X","status":"FORCED_CAPTURE","moves":[]},
+    {"id":"closed-wall-lost","file":"examples/shared_wall.txt","target":"A7","turn":"X","status":"FORCED_CAPTURE","moves":[]},
+    {"id":"single-point-lost","file":"examples/sealed_one.txt","target":"A7","turn":"X","status":"FORCED_CAPTURE","moves":[]},
+    {"id":"square-no-wall-lost","file":"examples/symmetric_square.txt","target":"A4","turn":"X","status":"FORCED_CAPTURE","moves":[]},
     {"id":"ko-prohibits-live","file":"examples/sealed_three.txt","target":"A7","turn":"X","ko":"C6","status":"UNRESOLVED","moves":[]},
     {"id":"symmetric-square-proof-transport","file":"examples/symmetric_square.txt","target":"A4","turn":"O","status":"PROVEN_KILL_MOVE","moves":["B3","C3","B2","C2"]}
   ]

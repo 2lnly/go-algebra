@@ -142,8 +142,9 @@ function render(message = "") {
   const move = report?.moves[choice];
   const view = report?.previews[choice];
   const alive = report?.status === "TARGET_ALREADY_ALIVE";
+  const lost = report?.status === "FORCED_CAPTURE";
   const miai = report?.status === "PROVEN_MIAI_MOVE";
-  const verified = Boolean(move || alive);
+  const verified = Boolean(move || alive || lost);
   const turn = color[puzzle.turn];
   const verb = report?.goal === "live" ? "live" : "kill";
   const count = report?.target.length;
@@ -151,9 +152,9 @@ function render(message = "") {
       " chain at " + puzzle.target + " · " + count + (count === 1 ? " stone" : " stones") : "";
   const hasTarget = Boolean(puzzle.target);
   $("status").classList.toggle("pending", !verified);
-  setText("status", miai ? turn + " to live · Reply needed" : move ? turn + " to " + verb : alive ? "Life certified" :
+  setText("status", lost ? "Forced capture" : miai ? turn + " to live · Reply needed" : move ? turn + " to " + verb : alive ? "Life certified" :
     report ? "Unresolved" : message ? "Check position" : "Board setup");
-  setText("headline", move ? "Play " + move.move : alive ? "Already alive" :
+  setText("headline", move ? "Play " + move.move : alive ? "Already alive" : lost ? "No saving move" :
     report ? "No proof yet" : message ? "Invalid setup" : hasTarget ? "Checking…" : "Select a target");
   setText("context", message || target || (!hasTarget ? "Choose Target and click a stone to analyze its chain." : ""));
   $("choices").replaceChildren();
@@ -176,14 +177,16 @@ function render(message = "") {
   $("sgf").title = puzzle.ko ? "Use JSON to preserve a ko restriction." : "";
   if (!report) return;
   setText("version", "Go Algebra · v" + report.engine_version);
-  setText("rule", move ? rules[move.rule] : alive ? "Two protected regions" : "What this means");
+  setText("rule", move ? rules[move.rule] : alive ? "Two protected regions" : lost ? "Why the chain falls" : "What this means");
   let why = move?.reason;
   if (move?.rule === "split-eyespace") why = move.move + " divides one space into separate regions. The marked chain now has two protected regions and can survive even if " + turn + " keeps passing.";
   if (move?.rule === "star-nakade") why = "Every other point in the chamber touches " + move.move + ". Playing there prevents two eyes. The surrounding wall holds until capture.";
   if (alive) why = "This chain already has enough protected regions to survive even if its owner always passes.";
+  if (lost) why = report.capture_reason;
   if (!verified) why = "None of the current rules proves a winning move here. The puzzle may still have a solution.";
   setText("why", why);
   const evidence = [];
+  if (lost) evidence.push("Capture area · " + report.capture_certificate.area.join(", "));
   if (miai) evidence.push("Miai · " + move.eyespace.join(" or "));
   if (view?.eyes.length) evidence.push("Vital regions · " + view.eyes.map(group => group.join(", ")).join(" / "));
   if (view?.captured.length) evidence.push("Captured · " + view.captured.join(", "));
@@ -198,6 +201,7 @@ function render(message = "") {
     ["Opponent replies explored", 0],
   ];
   if (move) details.unshift(["Rule", move.rule]);
+  if (lost) details.unshift(["Rule", report.capture_certificate.rule]);
   if (puzzle.ko) details.push(["Forbidden point", puzzle.ko]);
   for (const [key, value] of details) stats.append(node("dt", key), node("dd", String(value)));
   setText("notes", [...report.notes, ...report.rejected_candidates].join(" ") || "Full-board edges and no suicide. This result applies only to the marked chain.");

@@ -334,6 +334,41 @@ can be filled directly. Any remaining isolated eye or pair falls by the
 small-chamber argument. The initial shared play remains attached to the
 wall throughout.
 
+## When the defender plays first
+
+`FORCED_CAPTURE` claims that the opponent can force capture even when
+the owner of the target plays first. It does not recommend a move. Its
+`capture_certificate` identifies a rule, the complete area and any
+supporting wall. The claim ends at capture of the marked chain.
+
+For the first three cases the chamber must be sealed. Every outside wall
+chain must have independent pass-life. Board edges can replace the wall.
+The finite race bound used for an attacker moving first does not suffice.
+A pass or a move outside the chamber leaves the existing attack intact.
+The only local defenses are covered by these arguments.
+
+* **One or two points.** A defending play in an adjacent pair either
+  leaves one liberty or captures a single invader, again leaving one
+  liberty. Filling a lone empty eye without a capture is suicide.
+* **Empty square.** All four vertices must touch the target. Filling
+  any one of them leaves a three-point path. The attacker takes its
+  middle and the star proof applies.
+* **Occupied center.** An invader occupies the center of a star. All
+  leaves are empty liberties of the target. Filling one either leaves
+  the center in place with fewer leaves or takes the invader on the
+  last leaf. The latter leaves a single empty point for the attacker.
+
+The fourth case uses the independent wall from the shared-liberties
+theorem. Playing first cannot open an exit. Every local defense joins
+the target and consumes one of the original liberties. If a shared
+liberty remains, the wall can still advance. Otherwise only the small
+internal eye can remain, and the attacker moves next.
+
+The repetition test uses the attacker's color even with the defender to
+play. A ko restriction on the defender's first move only removes a possible
+defense. Every defending move inside the area adds a permanent target
+stone until capture, preserving the argument below.
+
 ## Repetition
 
 Every first move must pass the ordinary ko and positional-superko checks.

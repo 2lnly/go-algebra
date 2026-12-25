@@ -1,6 +1,6 @@
 # Go Algebra Lab
 
-Version 0.7.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.8.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 A mathematical Go life/death rule engine with **no move-sequence search,
 neural networks, training data, or learned evaluations**.
@@ -58,7 +58,7 @@ python3 benchmark.py --symmetries
 
 GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
 and 3.13 for pushes and pull requests. The project uses only Python's standard
-library. The 44 authored regression cases cover 352 checks under all eight
+library. The 47 authored regression cases cover 376 checks under all eight
 symmetries. They measure performance on these specific positions, including
 expected refusals. They cannot estimate accuracy on arbitrary tsumego.
 
@@ -77,6 +77,13 @@ leaving **F5** and **E4** as two ways to join a living chain. White can block
 at most one. Black must use a remaining connection on the next turn to secure
 life. The preview shows those choices as blue squares. The solver proves this
 from the shared liberties alone.
+
+In **Square four**, switch the player to Black. The solver reports
+**No saving move**. Black can fill any corner, but doing so leaves a
+three-point path whose center White can take. Passing allows White to
+invade the original square. Either way, the surrounding wall has independent
+life and White can force capture. Compare this with **Open straight three**
+with White to play, where the rules leave the outcome unresolved.
 
 **Every diagram is an entire board.** Its outer edges are real Go board edges.
 Cropping a 19×19 puzzle into a 5×5 board changes its liberties and can change the
@@ -193,6 +200,7 @@ must differ from the input and from one another.
 | `PROVEN_MIAI_MOVE` | Life can be forced with one further friendly play. Respond at a free point in the move's `eyespace` list. |
 | `PROVEN_KILL_MOVE` | The move captures the target or a structural rule proves that capture can be forced. |
 | `TARGET_ALREADY_ALIVE` | A current structural certificate proves pass-life. |
+| `FORCED_CAPTURE` | Even playing first, the target owner cannot prevent capture. The `capture_certificate` records the area, rule and supporting wall. |
 | `UNRESOLVED` | No rule proves a move. The position might still have a solution. |
 
 The output only covers the marked chain. Other winning moves may exist.
@@ -292,6 +300,7 @@ not game turns. The move rules use these witnesses to certify their conclusions.
 | `join_eyes.txt` | Black D7, D6, or D5 lives | Two initially unproved chains combine their eyes. |
 | `sealed_two.txt` | White B6 or C6 kills | A fully sealed two-point chamber. |
 | `sealed_square.txt` | Four White killing moves | The four-cycle capture theorem. |
+| `sealed_square.txt` | Black cannot save the target | A corner play leaves a three-point path. |
 | `finish_nakade.txt` | White B6 or D6 continues the kill | Preserves the existing invading center. |
 | `bulky_five.txt` | C6 lives or kills | The hub connects two paths to the far corner. |
 | `rabbity_six.txt` | C5 lives or kills | The six-point chamber has the same two paths. |

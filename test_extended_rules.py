@@ -93,7 +93,10 @@ class ExtendedRules(unittest.TestCase):
                 self.assertFalse(verify_move_proof(diagram, replace(proof, support=None)))
 
     def test_star_continuation_never_claims_live(self):
-        self.assertEqual(find_moves(puzzle("finish_nakade.txt", "A7", "X")).status, "UNRESOLVED")
+        result = find_moves(puzzle("finish_nakade.txt", "A7", "X"))
+        self.assertEqual(result.status, "FORCED_CAPTURE")
+        self.assertFalse(result.moves)
+        self.assertEqual(result.capture.rule, "occupied-hub")
 
     def test_api_rejects_illegal_setups_and_invalid_point_types(self):
         with self.assertRaises(ValueError):

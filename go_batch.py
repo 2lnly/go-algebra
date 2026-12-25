@@ -45,7 +45,12 @@ def _transport(result: Recommendation, size: int, symmetry: int, swap: bool) -> 
     moves = tuple(sorted(map(move, result.moves), key=lambda proof: proof.move))
     note = ("The equivalent puzzle also remained unresolved." if result.status == "UNRESOLVED"
             else "Reused a proof from an equivalent puzzle and checked it on this board.")
-    return Recommendation(result.status, result.goal, moves, notes=(note,))
+    capture = result.capture
+    if capture:
+        mapping = engine.permutation(size, symmetry)
+        capture = replace(capture, area=frozenset(mapping[p] for p in capture.area),
+                          support=certificate(engine.transform_certificate(capture.support, size, symmetry)))
+    return Recommendation(result.status, result.goal, moves, notes=(note,), capture=capture)
 
 
 def puzzle_files(directory: Path) -> list[Path]:

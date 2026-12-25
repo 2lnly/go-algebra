@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0
+
+- Solve folders of marked SGF puzzles with `batch`. Share proof witnesses
+  across rotations, reflections and simultaneous color and turn reversal.
+- Add folder verification with `verify --against`, six sample puzzles and
+  a regression test that generates all 16 images of each standalone case.
+
 ## 0.5.0
 
 - Prove life by two independent connections or two eyespace cuts.

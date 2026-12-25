@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 MIAI_RULES = frozenset({"miai-connect", "miai-split"})
 
 
@@ -920,9 +920,9 @@ def main() -> None:
     from go_formats import export_sgf, parse_proof_json, verify_bundle
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", nargs="?", choices=("demo", "analyze", "solve", "symmetries", "verify", "serve"), default="demo")
+    parser.add_argument("command", nargs="?", choices=("demo", "analyze", "solve", "batch", "symmetries", "verify", "serve"), default="demo")
     parser.add_argument("--port", type=int, help="Local board editor port for serve (default 8765, 0 chooses a free port)")
-    parser.add_argument("file", nargs="?", type=Path, help="ASCII/SGF board, or a JSON bundle for verify")
+    parser.add_argument("file", nargs="?", type=Path, help="ASCII/SGF board, folder of marked SGFs for batch, or JSON for verify")
     parser.add_argument("--version", action="version", version=f"Go Algebra Lab {VERSION}")
     parser.add_argument("--target", help="A stone such as A5, or 'marked' to use SGF triangle marks")
     parser.add_argument("--against", type=Path, help="Verify that a proof matches this independently supplied puzzle")
@@ -966,7 +966,24 @@ def main() -> None:
                 print_moves(Diagram(board, board.component(board.point(target)), color))
             return
         if args.file is None:
-            parser.error("Supply a board file.")
+            parser.error("Supply a folder of marked SGFs." if args.command == "batch" else "Supply a board file.")
+        if args.command == "batch" or (args.against and args.against.is_dir()):
+            from go_batch import print_batch, run_batch, verify_batch
+
+            if any((args.target, args.ko, args.history, args.turn, args.variation, args.output, args.sgf_out)) or args.node != "0":
+                parser.error("Folder commands use each SGF setup and target marks. Use --json to export.")
+            if args.command == "batch":
+                result = run_batch(args.file)
+                if args.json:
+                    print(json.dumps(result, indent=2))
+                else:
+                    print_batch(result)
+                if not result["results"] or result["summary"]["errors"]:
+                    raise SystemExit(1)
+            else:
+                result = verify_batch(parse_proof_json(args.file.read_text(encoding="utf-8")), args.against)
+                print(json.dumps(result, indent=2) if args.json else result["message"])
+            return
         if args.command == "verify":
             if args.output or args.sgf_out:
                 parser.error("verify does not write output files.")

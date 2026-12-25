@@ -1,6 +1,6 @@
 # Go Algebra Lab
 
-Version 0.5.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.6.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 A mathematical Go life/death rule engine with **no move-sequence search,
 neural networks, training data, or learned evaluations**.
@@ -118,6 +118,29 @@ When the whole marked position has symmetries, the engine checks one winning
 move per orbit and transports its certificate to equivalent moves. For example,
 `examples/symmetric_square.txt` has four killing moves but needs just one
 candidate check. The JSON field `symmetry_moves_reused` records this reuse.
+
+## Solve a folder with group theory
+
+```bash
+python3 go_algebra.py batch examples/pack
+python3 go_algebra.py batch examples/pack --json > batch.json
+python3 go_algebra.py verify batch.json --against examples/pack
+```
+
+The six sample files require only four solver calls. The first three puzzles
+are equivalent. White C6 becomes White F5 under rotation and Black E6 under
+reflection with color exchange. The program transforms the proof along with
+the move, then verifies it against each original board. The fourth puzzle
+changes just the turn, so it requires a fresh solution.
+
+For your own folder, use one UTF-8 SGF per file, set `PL` for the player to
+move and mark one target chain with triangles (`TR`). The editor exports this
+format. The command reads the setup nodes of each top-level SGF file in
+filename order and skips recorded play. It reports errors per file and
+exits with code 1 for any file errors or an empty folder. An unresolved
+puzzle is a valid result. Folder verification requires every SGF to have
+an entry without errors. It checks the target, diagram, turn and claims
+for every file, as well as the symmetry sources and totals.
 
 ## SGF and proof files
 

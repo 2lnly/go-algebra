@@ -312,8 +312,28 @@ the shared-liberty strategy, whose opening wall extension is permanent.
 Rotations and reflections preserve adjacency, connectivity and set
 containment. A valid move `v` on a position `P` transports to `g(v)` on
 `g(P)`. The target, ko point, and all historical boards receive the same
-transformation. The solver reuses proofs only for symmetries preserving
-the complete input, including the side to play.
+transformation. Within one puzzle, the solver reuses proofs only for
+symmetries preserving the complete input, including the side to play.
+
+### Equivalent puzzles in a folder
+
+Exchanging Black and White everywhere and changing the player to move
+preserves the objective, liberties, legal moves and the certificate tests.
+This operation has order two and commutes with every board symmetry.
+Together they act as the direct product `D4 × C2`, with 16 elements.
+
+For each diagram, normalize the colors so Black plays next, then choose
+the smallest of its eight oriented keys. This gives equal keys precisely
+for diagrams in the same orbit. If `g` takes the first puzzle to this
+representative and `h` takes another puzzle there, the witness mapping
+is `h⁻¹g`. The mapping acts on coordinates, including every region,
+supporting chain and response point, and changes certificate colors as
+needed. A nontrivial stabilizer can give several valid mappings.
+
+Batch processing checks every transported proof against the original
+input. Reusing an unresolved result proves nothing about life or death.
+The folder verifier recomputes orbit membership and checks the supplied
+claims without calling the solver.
 
 `solve` with `--output result.json` records the input and its witnesses.
 `verify result.json` checks the embedded position, status, objective,

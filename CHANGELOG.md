@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0
+
+- Add a local browser editor with setup tools, undo, rotation and reflection.
+  Switch the side to play, compare proved moves and preview captures and
+  protected regions on the board.
+- Load SGF or text setups and export proof JSON or marked SGF variations.
+  The server uses the standard library and listens only on 127.0.0.1.
+- Add loopback tests for import, preview, export and request validation.
+
 ## 0.3.0
 
 - Prove moves in bulky five, rabbity six and invaded square shapes. Count

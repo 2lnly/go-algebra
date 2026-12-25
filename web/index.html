@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Go Algebra · Life &amp; death</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="data:,">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header><div class="wrap bar">
+    <div class="brand">
+      <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">
+        <rect width="40" height="40" rx="10" fill="#105c4b"/>
+        <path stroke="#b9ded0" d="M13 5v30M27 5v30M5 13h30M5 27h30"/>
+        <circle cx="13" cy="13" r="6" fill="#132321"/>
+        <circle cx="27" cy="27" r="6" fill="#fffdf5"/>
+      </svg> Go Algebra
+    </div>
+    <nav><button id="help">How it works</button>
+      <a href="https://github.com/2lnly/go-algebra" target="_blank" rel="noopener">GitHub ↗</a>
+    </nav>
+  </div></header>
+  <main class="wrap">
+    <div class="bar workspace">
+      <div class="selector">
+        <label class="eyebrow" for="examples">Puzzle</label>
+        <select id="examples" aria-label="Puzzle"><option>Loading…</option></select>
+      </div>
+      <div class="actions">
+        <button id="import" class="outline"><svg class="icon" viewBox="0 0 24 24"><path d="M4 15v5h16v-5M12 16V3m-6 6 6-6 6 6"/></svg>Import</button>
+        <button id="new" class="outline">＋ New board</button>
+      </div>
+    </div>
+    <div class="columns">
+      <section class="left" aria-label="Puzzle board">
+        <div class="board-frame"><div id="board" role="group" aria-label="Go board. Navigate with the arrow keys."></div></div>
+        <div class="bar tools" aria-label="Edit tools">
+          <div id="brushes" class="buttons">
+            <button data-tool="target" title="Select the chain to solve"><span class="triangle">△</span> Target</button>
+            <button data-tool="X" title="Place black stones" aria-label="Place black stones"><span class="stone X"></span></button>
+            <button data-tool="O" title="Place white stones" aria-label="Place white stones"><span class="stone O"></span></button>
+            <button data-tool="erase" title="Erase a stone or ko" aria-label="Erase">
+              <svg class="icon" viewBox="0 0 24 24"><path d="m3 14 11-11 7 7-11 11H8zm5-5 7 7m-5 5h11"/></svg>
+            </button>
+            <button data-tool="ko" title="Mark a forbidden ko point">Ko</button>
+          </div>
+          <div class="buttons">
+            <button id="rotate" title="Rotate 90° clockwise" aria-label="Rotate clockwise"><svg class="icon" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 7m1-13v6h-6"/></svg></button>
+            <button id="flip" title="Reflect horizontally" aria-label="Reflect horizontally"><svg class="icon" viewBox="0 0 24 24"><path d="M12 2v20M3 18 8 6v12zm18 0L16 6v12z"/></svg></button>
+            <button id="undo" title="Undo edit" aria-label="Undo edit"><svg class="icon" viewBox="0 0 24 24"><path d="m9 5-6 6 6 6M3 11h12a6 6 0 0 1 6 6v2"/></svg></button>
+          </div>
+        </div>
+        <p id="hint" class="hint"></p>
+        <p id="warning" role="status" hidden></p>
+      </section>
+      <section class="right" aria-label="Analysis">
+        <div class="bar turn">
+          <h2>To play</h2>
+          <div class="buttons">
+            <button data-turn="X"><span class="stone X"></span> Black</button>
+            <button data-turn="O"><span class="stone O"></span> White</button>
+          </div>
+        </div>
+        <article>
+          <div id="result" aria-live="polite">
+            <div id="status" class="eyebrow"></div>
+            <h1 id="headline">Loading…</h1>
+            <p id="context"></p>
+          </div>
+          <div id="choices" class="buttons" aria-label="Alternative moves"></div>
+          <button class="primary" id="preview" hidden></button>
+          <section id="reason" hidden>
+            <h2 id="rule"></h2>
+            <p id="why"></p>
+            <div id="evidence"></div>
+          </section>
+          <details id="math" hidden>
+            <summary>Proof details</summary>
+            <dl id="stats"></dl>
+            <p id="notes"></p>
+          </details>
+        </article>
+        <div class="actions exports">
+          <button id="proof" class="outline" disabled>↓ Proof JSON</button>
+          <button id="sgf" class="outline" disabled>↓ Puzzle SGF</button>
+        </div>
+      </section>
+    </div>
+    <footer class="bar"><span id="version">Go Algebra</span><span>Local analysis · No game-tree search</span></footer>
+  </main>
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <div class="bar"><h2 id="dialog-title"></h2><button id="close" aria-label="Close">✕</button></div>
+    <div id="guide" hidden>
+      <p>Choose a puzzle or draw a position. Use <b>Target</b> to mark any stone in the chain you care about. Switch the player to change the goal from saving that chain to capturing it.</p>
+      <p>The solver finds candidates from the shape of liberties and checks each move on its own. It never plays out a reply. A life certificate identifies two protected regions. A kill proof can establish a forced capture even if stones remain in the preview.</p>
+      <p>Try rotating or reflecting the board. These eight symmetries form the group D₄. A valid solution moves with the diagram.</p>
+      <p><b>Unresolved</b> means the rules cannot prove a solution. Treat every edge as a real board edge. The editor assumes a standalone position and forbids suicide. For recorded moves and repetition history use the CLI.</p>
+      <a href="https://github.com/2lnly/go-algebra/blob/main/RULES.md" target="_blank" rel="noopener">Read the mathematical rules ↗</a>
+    </div>
+    <div id="file-panel" hidden>
+      <p>Paste a square board using X, O and dots, or open an SGF. Imports stop before the first recorded move. Triangle marks can select the target.</p>
+      <input id="file" type="file" accept=".sgf,.txt" aria-label="Choose puzzle file">
+      <textarea id="source" rows="8" spellcheck="false" placeholder="XXXXX&#10;X...X&#10;XXXXX&#10;.....&#10;....." aria-label="Puzzle text"></textarea>
+      <button id="load" class="primary">Import puzzle</button>
+    </div>
+    <div id="size-panel" hidden>
+      <p>Pick the number of lines on each side. The edges of this diagram count as real board edges.</p>
+      <label for="size">Board size</label> <input id="size" type="number" value="9" min="2" max="25">
+      <button id="create" class="primary">Create empty board</button>
+    </div>
+    <p id="error" role="alert" hidden></p>
+  </dialog>
+</body>
+</html>

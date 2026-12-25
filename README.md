@@ -1,6 +1,6 @@
 # Go Algebra Lab
 
-Version 0.3.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.4.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 A mathematical Go life/death rule engine with **no move-sequence search,
 neural networks, training data, or learned evaluations**.
@@ -16,6 +16,28 @@ and a symmetry explorer.
 ```bash
 git clone https://github.com/2lnly/go-algebra.git
 cd go-algebra
+python3 go_algebra.py serve
+```
+
+Open [the local editor](http://127.0.0.1:8765/). Use `serve --port 0`
+for a free port, then open the URL printed by the command. Press Ctrl+C
+in the terminal to stop. The editor runs on this computer, uses no external
+scripts and keeps edits in memory until the page closes or reloads.
+
+![Go Algebra editor showing the C6 vital point in straight three](docs/editor.png)
+
+1. Choose an example or import a text board or SGF setup. To draw your own,
+   choose **New board** and place stones using the black and white tools.
+2. Choose **Target** and click a stone. Switch the player to try saving
+   or attacking the same chain. A triangle marks the target.
+3. Preview a move to see captures or protected regions. Try rotating or
+   reflecting the board. The target and any ko mark move with it.
+4. Download a proof or save an SGF puzzle with the recommendations as
+   variations. Ko restrictions require JSON. Use the CLI for game history.
+
+## Command line
+
+```bash
 python3 go_algebra.py demo
 python3 go_algebra.py solve examples/sealed_three.txt --target A7 --turn black
 python3 go_algebra.py solve examples/sealed_three.txt --target A7 --turn white

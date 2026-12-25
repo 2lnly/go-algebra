@@ -1,0 +1,363 @@
+"use strict";
+
+const $ = id => document.getElementById(id);
+const columns = "ABCDEFGHJKLMNOPQRSTUVWXYZ";
+const color = { X: "Black", O: "White", ".": "Empty" };
+const rules = {
+  "split-eyespace": "Split the eyespace",
+  "connect-to-life": "Connect to a living chain",
+  "extend-eye": "Extend the eye",
+  "capture-to-live": "Capture to live",
+  "join-chains": "Join two chains",
+  "last-liberty": "Fill the last liberty",
+  "star-nakade": "Take the center",
+  "finish-nakade": "Finish the invasion",
+  "bulky-nakade": "Occupy the hub",
+  "small-nakade": "Fill the small eye",
+  "square-nakade": "Invade the square",
+  "liberty-race": "Count the outside liberties",
+  "shared-liberties": "Close the exits",
+};
+let puzzle, examples, report, tool = "target", choice = 0, preview = false, revision = 0;
+let dialogSession = 0;
+const undo = [];
+
+async function request(path, data) {
+  const options = data ? {
+    method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)
+  } : {};
+  const res = await fetch("/api/" + path, options);
+  if (!res.ok) throw new Error((await res.json()).error || "Request failed.");
+  return path === "sgf" ? res.text() : res.json();
+}
+
+function position() {
+  const {rows, target, turn, ko} = puzzle;
+  return {rows, target, turn, ko};
+}
+
+function setText(id, text) {
+  $(id).textContent = text;
+  $(id).hidden = !text;
+}
+
+function node(tag, text, className) {
+  const el = document.createElement(tag);
+  if (text) el.textContent = text;
+  if (className) el.className = className;
+  return el;
+}
+
+function press(el, active) {
+  el.setAttribute("aria-pressed", String(active));
+}
+
+function coord(r, c) {
+  return columns[c] + (puzzle.rows.length - r);
+}
+
+function index(name) {
+  return [puzzle.rows.length - Number(name.slice(1)), columns.indexOf(name[0])];
+}
+
+function draw() {
+  const board = $("board");
+  const move = report?.moves[choice]?.move;
+  const view = preview ? report.previews[choice] : null;
+  const rows = view?.rows || puzzle.rows;
+  const n = rows.length;
+  const eyes = new Set(view?.eyes.flat());
+  const active = document.activeElement;
+  const focus = active?.classList.contains("point") ? active.dataset.coord : null;
+  board.style.setProperty("--n", n);
+  board.replaceChildren();
+  for (let i = 0; i < n; i++) {
+    const offset = (4.8 + 90.4 * (i + .5) / n) + "%";
+    for (const edge of ["2%", "98%"]) {
+      for (const [text, left, top] of [[columns[i], offset, edge], [n-i, edge, offset]]) {
+        const label = node("span", text, "coord");
+        label.setAttribute("aria-hidden", "true");
+        Object.assign(label.style, {left, top});
+        board.append(label);
+      }
+    }
+  }
+  const points = [];
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+    const name = coord(r, c);
+    const cell = rows[r][c];
+    const button = node("button", "", "point");
+    button.dataset.coord = name;
+    if (cell !== ".") button.append(node("span", "", "stone " + cell));
+    let mark = "";
+    if (view?.captured.includes(name)) mark = "removed";
+    else if (name === puzzle.target) mark = "target";
+    else if (name === move) mark = preview ? "played" : "move";
+    else if (eyes.has(name)) mark = "eye";
+    else if (!preview && name === puzzle.ko) mark = "ko";
+    if (mark) button.append(node("span", "", "mark " + mark));
+    button.title = [name, color[cell], mark].filter(Boolean).join(" · ");
+    button.setAttribute("aria-label", button.title);
+    button.tabIndex = name === (focus || puzzle.target || "A" + n) ? 0 : -1;
+    button.onclick = () => edit(r, c);
+    button.onkeydown = event => {
+      const [dr, dc] = {ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[event.key] || [];
+      if (dr == null) return;
+      event.preventDefault();
+      if (r + dr < 0 || c + dc < 0 || r + dr >= n || c + dc >= n) return;
+      const next = points[(r+dr)*n + c+dc];
+      button.tabIndex = -1;
+      next.tabIndex = 0;
+      next.focus();
+    };
+    board.append(button);
+    points.push(button);
+    if (name === focus) button.focus({preventScroll:true});
+  }
+  document.querySelectorAll("[data-turn]").forEach(b => press(b, puzzle.turn === b.dataset.turn));
+  document.querySelectorAll("[data-tool]").forEach(b => press(b, tool === b.dataset.tool));
+  $("undo").disabled = !undo.length;
+  $("examples").value = puzzle.id || "";
+  const hints = {
+    target: "Click a stone to mark its chain. The triangle marks your target.",
+    X: "Click an intersection to place a black stone.",
+    O: "Click an intersection to place a white stone.",
+    erase: "Click a stone or a ko mark to remove it.",
+    ko: "Click an empty point to mark or clear a forbidden ko move."
+  };
+  const changes = [];
+  if (eyes.size) changes.push("Green dots show vital regions.");
+  if (view?.captured.length) changes.push("Crosses show captures.");
+  setText("hint", preview ? "One-move preview. " + changes.join(" ") + " Click to return." : hints[tool]);
+}
+
+function render(message = "") {
+  draw();
+  const move = report?.moves[choice];
+  const view = report?.previews[choice];
+  const alive = report?.status === "TARGET_ALREADY_ALIVE";
+  const verified = Boolean(move || alive);
+  const turn = color[puzzle.turn];
+  const verb = report?.goal === "live" ? "live" : "kill";
+  const count = report?.target.length;
+  const target = count ? color[puzzle.rows[index(puzzle.target)[0]][index(puzzle.target)[1]]] +
+      " chain at " + puzzle.target + " · " + count + (count === 1 ? " stone" : " stones") : "";
+  const hasTarget = Boolean(puzzle.target);
+  $("status").classList.toggle("pending", !verified);
+  setText("status", move ? turn + " to " + verb : alive ? "Life certified" :
+    report ? "Unresolved" : message ? "Check position" : "Board setup");
+  setText("headline", move ? "Play " + move.move : alive ? "Already alive" :
+    report ? "No proof yet" : message ? "Invalid setup" : hasTarget ? "Checking…" : "Select a target");
+  setText("context", message || target || (!hasTarget ? "Choose Target and click a stone to analyze its chain." : ""));
+  $("choices").replaceChildren();
+  if (report?.moves.length > 1) report.moves.forEach((m, i) => {
+    const b = node("button", m.move);
+    press(b, choice === i);
+    b.onclick = () => {
+      choice = i;
+      render();
+      $("choices").children[i].focus({preventScroll:true});
+    };
+    $("choices").append(b);
+  });
+  $("preview").hidden = !move;
+  $("preview").textContent = preview ? "Show original position" : "Preview " + move?.move + " on board";
+  $("reason").hidden = !report;
+  $("math").hidden = !report;
+  $("proof").disabled = !report;
+  $("sgf").disabled = !report || !!puzzle.ko;
+  $("sgf").title = puzzle.ko ? "Use JSON to preserve a ko restriction." : "";
+  if (!report) return;
+  setText("version", "Go Algebra · v" + report.engine_version);
+  setText("rule", move ? rules[move.rule] : alive ? "Two protected regions" : "What this means");
+  let why = move?.reason;
+  if (move?.rule === "split-eyespace") why = move.move + " divides one space into separate regions. The marked chain now has two protected regions and can survive even if " + turn + " keeps passing.";
+  if (move?.rule === "star-nakade") why = "Every other point in the chamber touches " + move.move + ". Playing there prevents two eyes. The surrounding wall holds until capture.";
+  if (alive) why = "This chain already has enough protected regions to survive even if its owner always passes.";
+  if (!verified) why = "None of the current rules proves a winning move here. The puzzle may still have a solution.";
+  setText("why", why);
+  const evidence = [];
+  if (view?.eyes.length) evidence.push("Vital regions · " + view.eyes.map(group => group.join(", ")).join(" / "));
+  if (view?.captured.length) evidence.push("Captured · " + view.captured.join(", "));
+  if (!evidence.length && move?.eyespace.length) evidence.push("Key points · " + move.eyespace.join(", "));
+  setText("evidence", evidence.join("   "));
+  const stats = $("stats");
+  stats.replaceChildren();
+  const details = [
+    ["Board", puzzle.rows.length + " × " + puzzle.rows.length],
+    ["Candidate checks", report.candidates_checked],
+    ["Moves reused by symmetry", report.symmetry_moves_reused],
+    ["Opponent replies explored", 0],
+  ];
+  if (move) details.unshift(["Rule", move.rule]);
+  if (puzzle.ko) details.push(["Forbidden point", puzzle.ko]);
+  for (const [key, value] of details) stats.append(node("dt", key), node("dd", String(value)));
+  setText("notes", [...report.notes, ...report.rejected_candidates].join(" ") || "Full-board edges and no suicide. This result applies only to the marked chain.");
+}
+
+async function change(next, mode = tool) {
+  if (puzzle) {
+    undo.push(puzzle);
+    if (undo.length > 100) undo.shift();
+  }
+  puzzle = next;
+  tool = mode;
+  const current = ++revision;
+  choice = 0;
+  preview = false;
+  report = null;
+  setText("warning", puzzle.warnings?.join(" "));
+  render();
+  if (!puzzle.target) return;
+  try {
+    const result = await request("solve", position());
+    if (current !== revision) return;
+    report = result;
+    render();
+  } catch (error) {
+    if (current === revision) render(error.message);
+  }
+}
+
+function edit(r, c) {
+  if (preview) {
+    preview = false;
+    render();
+    return;
+  }
+  const name = coord(r,c);
+  const next = position();
+  const row = next.rows[r];
+  if (tool === "target") {
+    if (row[c] === ".") return setText("hint", "Choose a stone to select its chain.");
+    next.target = name;
+  } else if (tool === "ko") {
+    if (row[c] !== ".") return setText("hint", "Ko must mark an empty point.");
+    next.ko = next.ko === name ? null : name;
+  } else {
+    const cell = tool === "erase" ? "." : tool;
+    next.rows = [...next.rows];
+    next.rows[r] = row.slice(0,c) + cell + row.slice(c+1);
+    if (next.target === name && cell === ".") next.target = null;
+    if (next.ko === name) next.ko = null;
+  }
+  change(next);
+}
+
+function transform(rotate) {
+  const n = puzzle.rows.length;
+  const map = (r,c) => rotate ? [c,n-1-r] : [r,n-1-c];
+  const rows = Array.from({length:n}, () => []);
+  puzzle.rows.forEach((row,r) => [...row].forEach((cell,c) => {
+    const [y,x] = map(r,c);
+    rows[y][x] = cell;
+  }));
+  const mark = name => name ? coord(...map(...index(name))) : null;
+  change({rows:rows.map(row => row.join("")), target:mark(puzzle.target), turn:puzzle.turn, ko:mark(puzzle.ko)});
+}
+
+function openPanel(id, title) {
+  dialogSession++;
+  for (const panel of ["guide", "file-panel", "size-panel"]) $(panel).hidden = panel !== id;
+  setText("dialog-title", title);
+  setText("error", "");
+  $("dialog").showModal();
+}
+
+function save(name, contents, type) {
+  const url = URL.createObjectURL(new Blob([contents], {type}));
+  const link = node("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+$("rotate").onclick = () => transform(true);
+$("flip").onclick = () => transform(false);
+$("undo").onclick = () => {
+  if (!undo.length) return;
+  const previous = undo.pop();
+  puzzle = null;
+  change(previous);
+};
+$("help").onclick = () => openPanel("guide", "Using Go Algebra");
+$("new").onclick = () => openPanel("size-panel", "New board");
+$("import").onclick = () => openPanel("file-panel", "Import a puzzle");
+$("close").onclick = () => $("dialog").close();
+$("create").onclick = () => {
+  const n = Number($("size").value);
+  if (!Number.isInteger(n) || n < 2 || n > 25) return setText("error", "Choose a board size from 2 to 25.");
+  $("dialog").close();
+  change({rows:Array(n).fill(".".repeat(n)), target:null, turn:"X"}, "X");
+};
+$("file").onchange = async () => {
+  const file = $("file").files[0];
+  if (!file) return;
+  $("source").value = "";
+  if (file.size > 1048576) return setText("error", "Choose a file smaller than 1 MiB.");
+  try {
+    const contents = await file.text();
+    if ($("file").files[0] !== file) return;
+    $("source").value = contents;
+    setText("error", "");
+  } catch {
+    setText("error", "Unable to open the file.");
+  }
+};
+$("load").onclick = async () => {
+  const session = dialogSession;
+  $("load").disabled = true;
+  try {
+    const next = await request("import", {source:$("source").value});
+    if (!$("dialog").open || session !== dialogSession) return;
+    $("dialog").close();
+    change(next, "target");
+  } catch (error) {
+    if (session === dialogSession) setText("error", error.message);
+  } finally {
+    $("load").disabled = false;
+  }
+};
+$("proof").onclick = () => {
+  const {previews, ...bundle} = report;
+  save("proof.json", JSON.stringify(bundle, null, 2) + "\n", "application/json");
+};
+$("sgf").onclick = async () => {
+  try {
+    save("puzzle.sgf", await request("sgf", position()), "application/x-go-sgf");
+  } catch (error) {
+    setText("warning", error.message);
+  }
+};
+$("preview").onclick = () => {
+  preview = !preview;
+  render();
+};
+document.querySelectorAll("[data-turn]").forEach(b => b.onclick = () => {
+  if (b.dataset.turn !== puzzle.turn) change({...puzzle, turn:b.dataset.turn, ko:null});
+});
+document.querySelectorAll("[data-tool]").forEach(b => b.onclick = () => {
+  preview = false;
+  tool = b.dataset.tool;
+  render();
+});
+$("examples").onchange = () => change(examples.find(p => p.id === $("examples").value), "target");
+
+async function init() {
+  $("examples").replaceChildren(new Option("Custom position", ""));
+  $("examples").firstChild.disabled = true;
+  change({rows:Array(9).fill(".".repeat(9)), target:null, turn:"X"}, "X");
+  try {
+    ({examples} = await request("examples"));
+    for (const p of examples) $("examples").add(new Option(p.title, p.id));
+    if (revision === 1 && examples.length) {
+      puzzle = null;
+      change(examples[0], "target");
+    }
+  } catch (error) {
+    setText("warning", "Could not load examples. " + error.message);
+  }
+}
+
+init();

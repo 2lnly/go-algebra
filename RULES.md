@@ -1,6 +1,6 @@
 # Move rules and their proof obligations
 
-These are sufficient conditions for the result claimed about one target
+The solver uses sufficient conditions to prove results about one target
 chain. `UNRESOLVED` means the rules could not establish a result. In particular,
 failure to prove life leaves open both life and death.
 
@@ -110,6 +110,13 @@ independent of the target's liberties. If that fails, the finite
 [liberty-race bound](#a-finite-liberty-race) can suffice. The same chamber
 geometry, vital point, and [repetition check](#repetition) apply either way.
 
+No outside chain has a liberty in `R`, since only `T` borders the chamber.
+Any region for the attacker meeting `R` lies inside `T ∪ R` and contains an
+empty point in `R` if it contains any empty point at all. Such a region
+cannot be vital to an outside chain. Consequently, even if a supplied
+certificate contains extra regions there, the outside chains keep their
+own vital regions during the attack.
+
 The defender cannot leave the chamber through the wall. Every local
 defensive play used in the following arguments joins `T`, so the defender's
 stones remain in place until `T` falls.
@@ -134,8 +141,9 @@ A defender can capture the invading chain only by occupying the final leaf.
 The newly vacated space consists of the center and the leaves previously
 held by the attacker. This is a smaller star, possibly just one or two
 points, because at least the defender's last stone now belongs to `T`.
-The attacker moves first in the smaller chamber. Its size strictly decreases
-at each defensive capture.
+That stone also makes the vacated center a liberty of `T` even when the
+center initially had no contact with the target. The attacker moves first
+in the smaller chamber. Its size strictly decreases at each defensive capture.
 
 `small-nakade` handles the base cases directly when every empty point touches
 `T`. One liberty gives immediate capture. In an empty adjacent pair either
@@ -267,9 +275,11 @@ containment. A valid move `v` on a position `P` transports to `g(v)` on
 transformation. The solver reuses proofs only for symmetries preserving
 the complete input, including the side to play.
 
-`solve --output result.json` records the input and its witnesses.
+`solve` with `--output result.json` records the input and its witnesses.
 `verify result.json` checks the embedded position, status, objective,
 and individual move claims, including transported proofs. It never calls
-`find_moves`. The verifier shares board primitives and theorem checks
+`find_moves`. Add `--against` with a puzzle file and `--target` to check
+the embedded input against an independent copy of the position. The
+verifier shares board primitives and theorem checks
 with the solver. The mathematical arguments above complement the executable
 checks and regression tests. No rule promises to list every winning move.

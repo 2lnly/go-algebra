@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 
 
 COLUMNS = "ABCDEFGHJKLMNOPQRSTUVWXYZ"
@@ -870,7 +870,8 @@ def main() -> None:
     from go_formats import export_sgf, parse_proof_json, verify_bundle
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", nargs="?", choices=("demo", "analyze", "solve", "symmetries", "verify"), default="demo")
+    parser.add_argument("command", nargs="?", choices=("demo", "analyze", "solve", "symmetries", "verify", "serve"), default="demo")
+    parser.add_argument("--port", type=int, help="Local board editor port for serve (default 8765, 0 chooses a free port)")
     parser.add_argument("file", nargs="?", type=Path, help="ASCII/SGF board, or a JSON bundle for verify")
     parser.add_argument("--version", action="version", version=f"Go Algebra Lab {VERSION}")
     parser.add_argument("--target", help="A stone such as A5, or 'marked' to use SGF triangle marks")
@@ -886,10 +887,17 @@ def main() -> None:
     args = parser.parse_args()
     if args.against and args.command != "verify":
         parser.error("--against requires verify.")
+    if args.port is not None and args.command != "serve":
+        parser.error("--port requires serve.")
     try:
-        if args.command == "demo":
+        if args.command in {"demo", "serve"}:
             if any((args.file, args.target, args.json, args.ko, args.history, args.turn, args.variation, args.output, args.sgf_out)) or args.node != "0":
                 parser.error("Use analyze, solve, or symmetries with board options.")
+            if args.command == "serve":
+                from go_web import serve
+
+                serve(8765 if args.port is None else args.port)
+                return
             for filename, description in (
                 ("two_eyes.txt", "Two separate eyes: a structural proof of life"),
                 ("straight_three.txt", "Straight three: symmetry alone cannot choose the vital move"),

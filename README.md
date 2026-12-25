@@ -1,0 +1,214 @@
+# Go Algebra Lab
+
+A mathematical Go life/death rule engine with **no move-sequence search,
+neural networks, training data, or learned evaluations**.
+Python 3.10+; no third-party packages.
+
+It can now **recommend living and killing moves** for supported positions,
+with certificates and explicit rule assumptions. It remains a partial solver:
+unsupported positions return `UNRESOLVED`. It also retains static life analysis
+and a symmetry explorer.
+
+## Run it
+
+```bash
+git clone https://github.com/2lnly/go-algebra.git
+cd go-algebra
+python3 go_algebra.py demo
+python3 go_algebra.py solve examples/sealed_three.txt --target A7 --turn black
+python3 go_algebra.py solve examples/sealed_three.txt --target A7 --turn white
+python3 go_algebra.py solve examples/connect_to_life.txt --target C3
+python3 go_algebra.py solve examples/capture.txt --target C3 --json
+python3 go_algebra.py analyze examples/two_eyes.txt --target A5
+python3 go_algebra.py symmetries examples/straight_three.txt
+python3 go_algebra.py analyze examples/two_eyes.txt --json
+python3 -m unittest -v
+```
+
+GitHub Actions runs the test suite on Python 3.10 and 3.13 for pushes and pull
+requests. The project uses only Python's standard library.
+
+Input is a square text board: `X` is Black, `O` is White, `.` is empty.
+Coordinates start at A1 at the bottom left; column I is skipped.
+`--target` selects the entire chain containing that stone.
+For `solve`, the target is required. The side to play determines the objective:
+save a target of your color, or kill a target of the opposite color.
+
+On `sealed_three.txt`, Black to play returns **C6 to live**, and White to play
+returns **C6 to kill**. The same vital point has different consequences depending
+on who occupies it.
+
+**Every diagram is an entire board.** Its outer edges are real Go board edges.
+Cropping a 19×19 puzzle into a 5×5 board changes its liberties and can change the
+answer. Use the full board when analyzing an actual position. Setup validation
+rejects zero-liberty chains but does not reconstruct a legal move history.
+
+## Rules that find moves
+
+| Rule | Candidate comes from | What must be verified |
+| --- | --- | --- |
+| Split an eyespace | Articulation vertices of its empty-point graph | The resulting target has a structural life certificate. |
+| Connect to life | Shared liberties with a proved-alive friendly chain | The move preserves support and the joined target is certified alive. |
+| Capture at the last liberty | The target's sole liberty | The move is legal and actually removes the target. |
+| Star nakade | The center of an eyespace graph `K1,k`, with 2–4 leaves | The space is sealed, the target has no outside liberties, and all neighboring opponent chains are certified alive. |
+
+The star family includes straight three, bent three, T four, and cross five.
+It is a graph rule, not a learned pattern table. Its proof also handles a
+defender temporarily capturing the invading stones. See [RULES.md](RULES.md)
+for the hypotheses and mathematical arguments.
+
+**What “no move-sequence search” means here:** the program derives candidates
+from graph structure and checks each proposed move independently, including its
+legality and any resulting life certificate. Multiple candidates can be checked.
+It does not generate opponent replies, recursively apply moves, run minimax, or
+enumerate all legal moves. A graph traversal visits intersections on one board;
+it is not a traversal of possible games.
+
+## Results and repetition rules
+
+- `PROVEN_LIVE_MOVE`: a recommended move makes the target pass-alive immediately.
+- `PROVEN_KILL_MOVE`: a move captures immediately or satisfies the sealed-star
+  theorem for forcing capture. This is about the target, not winning the game.
+- `TARGET_ALREADY_ALIVE`: a current structural certificate proves pass-life.
+- `UNRESOLVED`: no implemented rule establishes a move; this does not mean dead
+  or impossible. The output does not claim to list every winning move.
+
+Rules assume no suicide and a standalone starting position. For an existing
+game, `--ko C6` prohibits a current ko point. Repeated `--history prior.txt`
+options provide full-board positions forbidden under **positional superko**.
+The board size must match. Situational-superko rules are not implemented.
+
+Living moves and immediate captures check their resulting boards against this
+history. **Star-kill claims are disabled whenever prior forbidden positions are
+supplied:** a historical restriction could forbid a later capturing move even
+when today's move is legal. The program does not search to resolve that issue.
+Supplied ko points and historical boards transform with the current diagram.
+
+## What the mathematics does
+
+### 1. Group theory: equivalent diagrams
+
+The rotations and reflections of a square form the dihedral group `D4`, of
+order 8 (also called `D8` in another naming convention). If `r` is a quarter-turn
+and `s` a reflection, then:
+
+```text
+r⁴ = e       s² = e       s r s = r⁻¹
+```
+
+For a diagram `P`, its orbit is `{g·P : g ∈ D4}`. The program chooses the
+lexicographically smallest transformed encoding as the canonical representative.
+The marked target chain transforms with the board, and the side to play is
+preserved. The stabilizer consists of transformations leaving that whole marked
+diagram unchanged. The output checks the orbit–stabilizer identity:
+
+```text
+number of distinct orientations × size of stabilizer = 8
+```
+
+A proved statement about one orientation can be transported to the others.
+This avoids storing eight copies of the same geometric fact. It does **not**
+tell us whether that fact is true in the first place. The orbit has at most eight
+members; symmetry alone does not remove the general difficulty of Go.
+
+Canonical keys include the target, side to play, ko point, and supplied forbidden
+boards. Every historical board receives the same transformation as the current
+board; independently canonicalizing historical boards would be unsound. The
+current fixed rules and full-board boundaries are part of the program's contract.
+
+### 2. Graph theory: a structural proof of life
+
+Stone chains are connected components of the board graph. Liberties are adjacent
+empty points. An empty region is *vital* to a chain here when **every point in
+that region is a liberty of that chain**.
+
+The analyzer starts with all chains of one color and entirely empty regions
+bounded only by that color. It repeatedly removes chains with fewer than two
+vital regions, and regions whose boundary includes a removed chain. When this
+stops, every surviving chain has two vital regions with surviving support.
+
+This is a conservative, empty-region version of
+[Benson's structural life method](https://webdocs.cs.ualberta.ca/~games/go/seminar/2002/020717/benson.pdf).
+Opponent-containing eyespaces are excluded, so some pass-alive positions are
+missed. The method assumes suicide is prohibited. A confirmed group is
+**pass-alive**: its owner can keep passing and it still cannot be captured.
+It is not a claim that arbitrary self-destructive moves preserve its life.
+
+Why the certificate works: consider the first certified region the opponent
+would completely fill while the owner passes. No supported chain can have been
+captured earlier: that would already require both of its vital regions to have
+been filled. Every chain bordering this first region still has a liberty in a
+different, unfilled vital region. Filling it therefore captures none of its
+boundary chains and leaves the invading stones without liberties: an illegal
+suicide. Thus no certified region can be the first filled, and no supported
+chain can be captured. This also permits mutually supporting, disconnected chains.
+
+The output contains the supporting chains and regions. A separate verifier
+checks their connectivity, boundary support, and two-region conditions without
+rerunning the elimination algorithm. Iteration counts are elimination rounds,
+not game turns. The move rules use these witnesses to certify their conclusions.
+
+## What the examples establish
+
+| Example | Result | What it demonstrates |
+| --- | --- | --- |
+| `two_eyes.txt` | Black proved alive | Two separate vital regions supply a certificate. |
+| `straight_three.txt` | C4 lives; killing unresolved | A split proves life, but outside liberties prevent a kill claim. |
+| `false_eyes.txt` | All chains unresolved | Apparent eyes with unsupported boundary chains must not produce a false proof. |
+| `sealed_three.txt` | C6 lives or kills | A closed straight-three eyespace, with safe surrounding White stones. |
+| `sealed_bent_three.txt` | B6 lives or kills | A bent eyespace has the same three-vertex path graph. |
+| `sealed_t_four.txt` | C6 lives or kills | The center of a three-leaf star. |
+| `sealed_cross_five.txt` | C7 lives or kills | A four-leaf star; a living center stone can initially be disconnected. |
+| `connect_to_life.txt` | Black C4 saves C3 | Joining a separate pass-alive chain saves the target. |
+| `capture.txt` | Black D3 captures White C3 | The target's sole liberty gives an immediate capture. |
+
+These are synthetic full-board structural examples, not an imported tsumego
+collection. The straight-three example has outside space and is not presented
+as an enclosed kill puzzle. The static `analyze` command still reports it as
+unresolved; the `solve` command now derives the living move C4.
+
+## Can group theory alone eventually solve the puzzles?
+
+There is no established general method supplied here that derives Go life and
+death purely from group-theoretic invariants. This is a limitation of this
+approach, not a proof that every possible algebraic approach is impossible.
+Connected stone “groups” are not algebraic groups. Legal Go moves also do not
+naturally form a group: they are state-dependent and captures have no general
+inverse legal move. Board symmetries do form a group.
+
+A continuing research direction is **a library of proved structural rules,
+organized by symmetry**:
+
+1. Build on the existing life, cut, connection, and sealed-star certificates.
+2. Extend restricted local puzzles with explicit surrounding-group assumptions.
+3. Prove additional rules for larger eyespaces and capture races. State when a rule
+   requires a player to move first, or requires a particular response.
+4. Store each rule once up to symmetry; transform its conclusion and any suggested
+   move back to the original orientation.
+5. Return unresolved whenever no theorem applies, including unsupported ko,
+   seki, capture races, and dependence on play elsewhere.
+
+This keeps runtime analysis free of move-tree search. Finding and proving the
+rules may still require reasoning about possible replies; matching a theorem
+does not make that underlying game-theoretic content disappear. Do not assume
+that arbitrary eyespaces can be classified by eye count or symmetry alone.
+
+If broader algebra is acceptable, **combinatorial game theory** is a closer
+match for local games and their interactions. Howard Landman's
+*Eyespace Values in Go* (in *Games of No Chance*, 1996) specifically studies
+eyemaking values. Computing such values is not automatically search-free, and
+local pieces cannot simply be added when they interact.
+
+An optional later direction is an explicitly bounded, rules-based proof search.
+That would use no machine learning, though game-tree search is traditionally
+part of classical AI. It is deliberately not implemented in this version.
+
+## References
+
+- David B. Benson, [Life in the Game of Go](https://webdocs.cs.ualberta.ca/~games/go/seminar/2002/020717/benson.pdf), 1976: structural life theorem and algorithm.
+- [Benson's algorithm overview](https://en.wikipedia.org/wiki/Benson%27s_algorithm_(Go)): chain/region elimination and the distinction between unconditional and ordinary tactical life.
+- Richard Hunter, [British Go Journal 204, three-point nakade](https://www.britgo.org/files/bgj/bgj204yly.pdf#page=8): the vital point and the need for safe surrounding stones.
+- Martin Müller's [Computer Go bibliography](https://webdocs.cs.ualberta.ca/~mmueller/cgo/survey/references.html): reference 47 identifies Landman's eyespace chapter; references 55–57 cover local-game decomposition.
+
+No claim of novel group theory, complete tsumego coverage, or a general
+search-free solution is made by this prototype.

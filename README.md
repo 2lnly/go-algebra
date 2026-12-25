@@ -1,6 +1,6 @@
 # Go Algebra Lab
 
-Version 0.6.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.7.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 A mathematical Go life/death rule engine with **no move-sequence search,
 neural networks, training data, or learned evaluations**.
@@ -43,6 +43,7 @@ python3 go_algebra.py solve examples/sealed_three.txt --target A7 --turn black
 python3 go_algebra.py solve examples/sealed_three.txt --target A7 --turn white
 python3 go_algebra.py solve examples/connect_to_life.txt --target C3
 python3 go_algebra.py solve examples/miai_connect.txt --target F3
+python3 go_algebra.py solve examples/invaded_seven.txt --target A9 --turn white
 python3 go_algebra.py solve examples/capture.txt --target C3 --json
 python3 go_algebra.py solve examples/sealed_three.sgf --target A7 --output proof.json --sgf-out result.sgf
 python3 go_algebra.py verify proof.json
@@ -57,7 +58,7 @@ python3 benchmark.py --symmetries
 
 GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
 and 3.13 for pushes and pull requests. The project uses only Python's standard
-library. The 40 authored regression cases cover 320 checks under all eight
+library. The 44 authored regression cases cover 352 checks under all eight
 symmetries. They measure performance on these specific positions, including
 expected refusals. They cannot estimate accuracy on arbitrary tsumego.
 
@@ -99,6 +100,7 @@ rejects zero-liberty chains but does not reconstruct a legal move history.
 | Square-four capture | Corners of a sealed four-cycle | The square-four theorem applies with a safe outside wall. |
 | Continue nakade | Empty leaves around an existing invading center | The star capture invariant still holds. |
 | Bulky five or rabbity six | The hub of a square with one or two extra arms | The sealed chamber has two paths from the hub to the opposite corner. |
+| Connected invasion | A hub or arm that guarantees access to every remaining vacancy | A defensive capture can leave only a previously proved shape, in chambers of up to seven points. |
 | Liberty race | A vital point of a supported chamber shape | Every outside chain has enough liberties to outlast the capture bound. |
 | Shared liberties | A target liberty touching a living attacker | An independently secure wall seals all exits and leaves at most one small internal eye. |
 
@@ -293,6 +295,9 @@ not game turns. The move rules use these witnesses to certify their conclusions.
 | `finish_nakade.txt` | White B6 or D6 continues the kill | Preserves the existing invading center. |
 | `bulky_five.txt` | C6 lives or kills | The hub connects two paths to the far corner. |
 | `rabbity_six.txt` | C5 lives or kills | The six-point chamber has the same two paths. |
+| `invaded_seven.txt` | White D7 kills | The invaders can leave F7 until last. |
+| `twin_squares.txt` | White D7 kills | Either E7 or D6 gives access to the far corner. |
+| `uncovered_seven.txt` | Unresolved | Removing the D8 invader breaks the proof. |
 | `short_race.txt` | White C6 kills | Outside liberties protect the wall long enough. |
 | `extend_eye.txt` | Four Black living moves | A stone can bring the last uncovered point within reach. |
 | `shared_wall.txt` | Six White killing moves | The living wall can close all six exits. |

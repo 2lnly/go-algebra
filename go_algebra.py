@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 MIAI_RULES = frozenset({"miai-connect", "miai-split"})
 
 
@@ -438,6 +438,11 @@ def history_clear(diagram: Diagram, region: frozenset[int]) -> bool:
     )
 
 
+def outside_budget(size: int) -> int:
+    """Upper bound on outside defender plays during a chamber capture."""
+    return 0 if size <= 1 else 1 + (size - 1) * (size - 2) // 2
+
+
 def sealed_chamber(
     diagram: Diagram, region: frozenset[int], support: Certificate | None,
     *, race: bool = False,
@@ -452,8 +457,7 @@ def sealed_chamber(
     if race:
         # At most k-1 replies in a k-point phase. A defensive capture
         # spends one of them inside and leaves at most k-1 points.
-        n = len(region)
-        budget = 1 + (n - 1) * (n - 2) // 2
+        budget = outside_budget(len(region))
         return bool(outside_stones) and support is None and all(
             len(chain.liberties - region) > budget
             for chain in board.chains() if chain.stones & outside_stones
@@ -465,9 +469,55 @@ def sealed_chamber(
     return outside_stones <= frozenset().union(*support.chains)
 
 
+def invasion_plans(
+    board: Board, target: Chain, region: frozenset[int],
+) -> dict[int, tuple[int, int | None, int | None]]:
+    """Find invasions that cover the chamber directly or via two free arms.
+
+    For each first move, record the hub, optional square corner and the
+    vacancy to leave until last. All are vertices of the original graph.
+    See RULES.md for the reduction after a defensive capture.
+    """
+    empty = board.empty_in(region)
+    occupied = region - empty
+    if not occupied or not 3 <= len(region) <= 7:
+        return {}
+    boundary = board.boundary(target.stones)
+    graph = {p: region.intersection(adjacency(board.size)[p]) for p in region}
+    plans = {}
+    for hub in sorted(region):
+        arms = graph[hub]
+        far = region - arms - {hub}
+        if len(far) > 2 or not region - {hub} <= boundary:
+            continue
+        # The proposed move must join all invaders. One reserved vacancy
+        # may need either of two independent links to establish coverage.
+        # A hub with no target contact must have an extra arm for the
+        # square-four reduction to put the hub in contact with the target.
+        for move in ({hub} if hub in empty else empty):
+            attack = occupied | {move}
+            if any(not graph[p] & attack and len(graph[p] & arms & empty) < 2
+                   for p in far - attack):
+                continue
+            if len(far) <= 1 and far.isdisjoint(attack):
+                plans.setdefault(move, (hub, None, next(iter(far), None)))
+                continue
+            if len(arms) == 2 and hub not in boundary:
+                continue
+            for corner in sorted(far):
+                last = far - {corner}
+                if last & attack:
+                    continue
+                # The corner must already have both connecting arms, even
+                # if it is still vacant. It can later complete a square.
+                if len(graph[corner] & arms & attack) == 2:
+                    plans.setdefault(move, (hub, corner, next(iter(last), None)))
+    return plans
+
+
 def nakade_points(board: Board, target: Chain, region: frozenset[int]) -> tuple[str, frozenset[int]]:
     """Find vital vertices in a sealed region. Check the enclosure separately."""
-    if len(region) > 6 or not target.liberties <= region:
+    if len(region) > 7 or not target.liberties <= region:
         return "", frozenset()
     empty = board.empty_in(region)
     if len(region) <= 2 and empty <= target.liberties:
@@ -496,6 +546,9 @@ def nakade_points(board: Board, target: Chain, region: frozenset[int]) -> tuple[
                 opposite, = region - arms - {hub}
                 if len(neighbors[opposite] & arms) == 2:
                     return "bulky-nakade", frozenset({hub})
+    plans = invasion_plans(board, target, region)
+    if plans:
+        return "cover-nakade", frozenset(plans)
     return "", frozenset()
 
 
@@ -743,6 +796,7 @@ def check_candidates(diagram: Diagram, goal: str, candidates: list[MoveProof]) -
 
 
 RULE_REASONS = {
+    "cover-nakade": "The invaders form one chain touching every remaining vacancy. A defensive capture leaves a smaller chamber with a known vital point.",
     "miai-connect": "The extended chain has two ways to connect to living stones. After the opponent plays, connect at a listed point that remains empty.",
     "miai-split": "The enclosed region has two ways to split into eyes. After the opponent plays, split at a listed point that remains empty.",
     "extend-eye": "Extending the target covers every missing liberty in the region. The resulting chain is pass-alive.",
@@ -759,6 +813,40 @@ RULE_REASONS = {
     "square-nakade": "This corner starts or extends a connected invasion of the sealed square four.",
     "finish-nakade": "The attacker already occupies the center of a sealed star; filling a leaf advances its decreasing-size capture strategy.",
 }
+
+
+def explain_move(diagram: Diagram, proof: MoveProof) -> str:
+    explanation = RULE_REASONS[proof.rule]
+    if proof.rule not in {"cover-nakade", "liberty-race"}:
+        return explanation
+    board = diagram.board
+    target = target_chain(diagram)
+    if proof.rule == "liberty-race":
+        n = len(proof.eyespace)
+        limit = outside_budget(n)
+        outside = board.boundary(target.stones) - proof.eyespace
+        weakest = min(len(c.liberties - proof.eyespace) for c in board.chains() if c.stones & outside)
+        explanation += f" The weakest wall has {weakest} outside liberties. The defender has at most {limit} outside plays."
+    plans = invasion_plans(board, target, proof.eyespace)
+    if proof.move in plans:
+        hub, corner, last = plans[proof.move]
+        if last is not None:
+            attack = (proof.eyespace - board.empty_in(proof.eyespace)) | {proof.move}
+            if last not in board.boundary(attack):
+                links = (set(adjacency(board.size)[last]) & set(adjacency(board.size)[hub])
+                         & proof.eyespace)
+                options = " or ".join(board.coord(p) for p in sorted(links))
+                if proof.rule == "cover-nakade":
+                    explanation = "The invasion has two routes to the far corner."
+                explanation += (f" If {board.coord(last)} stays empty, first take a free link at "
+                                f"{options}. One opposing play cannot block both.")
+        if len(target.liberties) > 1:
+            explanation += f" Fill remaining neighbors of {board.coord(hub)}."
+            if corner is not None and board.cells[corner] == "." and corner != proof.move:
+                explanation += f" Then take {board.coord(corner)} if free."
+            if last is not None:
+                explanation += f" Leave {board.coord(last)} until last."
+    return explanation
 
 
 def move_report(diagram: Diagram, recommendation: Recommendation | None = None) -> dict:
@@ -797,7 +885,7 @@ def move_report(diagram: Diagram, recommendation: Recommendation | None = None) 
             {
                 "move": board.coord(proof.move),
                 "rule": proof.rule,
-                "reason": RULE_REASONS[proof.rule],
+                "reason": explain_move(diagram, proof),
                 "eyespace": coordinates(proof.eyespace),
                 "life_certificate_after_move": certificate_json(proof.life),
                 "support_certificate_before_move": certificate_json(proof.support),

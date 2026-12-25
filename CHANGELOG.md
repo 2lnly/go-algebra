@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0
+
+- Prove connected invasions in sealed chambers up to seven points.
+  The output identifies the hub and which vacancy to reserve.
+- Report the weakest outside chain's liberty count and the bound on
+  defensive plays in certified races.
+- Check static occupancy and capture reductions on seven-point crosses.
+  Add an invaded line, two seven-point kills and a closely related refusal.
+  One kill proves that two free arms guarantee access to the far corner.
+
 ## 0.6.0
 
 - Solve folders of marked SGF puzzles with `batch`. Share proof witnesses

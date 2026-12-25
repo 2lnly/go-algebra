@@ -15,6 +15,7 @@ const rules = {
   "star-nakade": "Take the center",
   "finish-nakade": "Finish the invasion",
   "bulky-nakade": "Occupy the hub",
+  "cover-nakade": "Connect the invaders",
   "small-nakade": "Fill the small eye",
   "square-nakade": "Invade the square",
   "liberty-race": "Count the outside liberties",

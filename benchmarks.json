@@ -1,6 +1,10 @@
 {
   "description": "Authored structural regressions, not a representative tsumego strength benchmark.",
   "cases": [
+    {"id":"twin-squares-kill","file":"examples/twin_squares.txt","target":"A9","turn":"O","status":"PROVEN_KILL_MOVE","moves":["D7"]},
+    {"id":"invaded-path-kill","file":"examples/invaded_path.txt","target":"A7","turn":"O","status":"PROVEN_KILL_MOVE","moves":["D6"]},
+    {"id":"covered-seven-kill","file":"examples/invaded_seven.txt","target":"A9","turn":"O","status":"PROVEN_KILL_MOVE","moves":["D7"]},
+    {"id":"uncovered-seven","file":"examples/uncovered_seven.txt","target":"A9","turn":"O","status":"UNRESOLVED","moves":[]},
     {"id":"miai-connect","file":"examples/miai_connect.txt","target":"F3","turn":"X","status":"PROVEN_MIAI_MOVE","moves":["F4"]},
     {"id":"miai-split","file":"examples/miai_split.txt","target":"A7","turn":"X","status":"PROVEN_MIAI_MOVE","moves":["B5"]},
     {"id":"miai-capture","file":"examples/miai_capture.txt","target":"A7","turn":"X","status":"PROVEN_MIAI_MOVE","moves":["B5"]},

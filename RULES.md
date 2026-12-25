@@ -234,6 +234,52 @@ invaders, their stones occupy only the hub and some of its neighbors.
 The vacated chamber is therefore a strictly smaller star. This order of
 play is essential to the reduction.
 
+### Connected invasions in chambers of up to seven points
+
+The `cover-nakade` rule handles chambers that already contain attackers.
+Choose a hub and call its neighbors inside the chamber the arms. All
+vertices except possibly the hub must touch the target, even occupied
+ones. After the proposed move the hub must be occupied by the attacker.
+At most two points may lie beyond the hub and arms.
+
+* One such point can be reserved until last. It must be vacant and
+  either already touch the invasion or have two free arms leading to it.
+* The other can be a corner of a square. Two arms touching that corner
+  must already be occupied by attackers. The corner may itself be occupied.
+  If there are only two arms, the hub must already touch the target.
+
+Every invading stone now belongs to one chain. If the reserved point
+does not yet touch that chain, its two free arms are both liberties.
+The defender cannot capture the chain or block both arms in one play.
+If the defender occupies the reserved point, coverage is complete.
+Otherwise take a free arm. The reserved point is a liberty for that move.
+For example, White D7 in `twin_squares.txt` can reach E6 via E7 or D6.
+
+The chain now touches every vacancy. In graph theory this is a
+*connected dominating set*. Every remaining
+empty point also touches the target. Take available arms first, then the
+square corner if available, and finally any reserved point. Each extension
+stays connected. Before the last vacancy is filled the invasion always
+has a liberty. Taking the final point captures the target.
+
+If the defender instead takes the final vacancy, the invaders disappear
+and the attacker plays first in a smaller empty chamber. The reserved
+point cannot be among those vacated. Without the square corner, the
+vacated points are a star or a one- or two-point base case. With the
+corner they are a square plus zero, one or two extra arms. Both arms of
+the square were occupied from the start. For a plain square the hub
+touches the target either by the initial test or through a missing arm
+now occupied by the defender. Thus all hypotheses of a previous case
+hold, even when the defender has passed until the last vacancy.
+
+For example, White D7 in `invaded_seven.txt` connects the invaders.
+D6 is an arm, C8 is the square corner and F7 is reserved. A defensive
+capture can expose at most six empty points. This also explains the
+seven-point limit of **this reduction**. In a larger chamber a defender
+passing until the final vacancy can leave at least seven empty points,
+beyond the current empty-chamber theorems. No conclusion about such a
+position follows from this limit.
+
 ### A finite liberty race
 
 `liberty-race` applies the same capture strategy even if the attacking
@@ -252,10 +298,10 @@ U(k) = max(k − 1, k − 2 + U(k − 1))
      = 1 + (k − 1)(k − 2)/2             for k ≥ 2.
 ```
 
-| Chamber size | 2 | 3 | 4 | 5 | 6 |
-| --- | --- | --- | --- | --- | --- |
-| Maximum outside plays allowed by the bound | 1 | 2 | 4 | 7 | 11 |
-| Sufficient liberties per outside chain | 2 | 3 | 5 | 8 | 12 |
+| Chamber size | 2 | 3 | 4 | 5 | 6 | 7 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Maximum outside plays allowed by the bound | 1 | 2 | 4 | 7 | 11 | 16 |
+| Sufficient liberties per outside chain | 2 | 3 | 5 | 8 | 12 | 17 |
 
 The rule requires **each** wall chain to have strictly more than `U(n)`
 liberties outside `R`. A defender move can consume at most one original

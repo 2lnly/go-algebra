@@ -9,11 +9,11 @@ from __future__ import annotations
 
 import argparse
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 
 COLUMNS = "ABCDEFGHJKLMNOPQRSTUVWXYZ"
@@ -167,7 +167,9 @@ class Certificate:
     regions: tuple[frozenset[int], ...]
 
 
-def certify_life(board: Board, color: str) -> tuple[Certificate, tuple[int, ...]]:
+def certify_life(
+    board: Board, color: str, *, exclude: frozenset[int] = frozenset(),
+) -> tuple[Certificate, tuple[int, ...]]:
     """Benson elimination over color-enclosed regions, including enemy stones.
 
     Each round removes chains lacking two vital regions, then regions whose
@@ -182,6 +184,8 @@ def certify_life(board: Board, color: str) -> tuple[Certificate, tuple[int, ...]
     remaining = {i for i, chain in enumerate(chains) if chain.color == color}
     regions = []
     for region in board.regions(color):
+        if region & exclude:
+            continue
         boundary = {chain_at[p] for p in board.boundary(region)}
         empty = board.empty_in(region)
         if empty and boundary and boundary <= remaining:
@@ -425,19 +429,34 @@ def star_center(board: Board, region: frozenset[int]) -> int | None:
     return None
 
 
-def sealed_chamber(diagram: Diagram, region: frozenset[int], support: Certificate | None) -> bool:
-    """Check a closed capture problem and the pass-life of its outside wall."""
+def history_clear(diagram: Diagram, region: frozenset[int]) -> bool:
+    """Every attacking play in the strategy leaves an attacker in this region."""
+    return all(
+        all(past[p] != diagram.to_play for p in region)
+        for past in diagram.forbidden
+    )
+
+
+def sealed_chamber(
+    diagram: Diagram, region: frozenset[int], support: Certificate | None,
+    *, race: bool = False,
+) -> bool:
+    """Check the enclosure and whether its wall lasts through capture."""
     board, target = diagram.board, target_chain(diagram)
-    # The finite nakade argument assumes a fresh local game. Arbitrary past
-    # positions could forbid a later capturing move, not just today's move.
-    # Live certificates and immediate captures can still honor such history.
-    if diagram.forbidden:
-        return False
     if region not in board.regions(target.color) or not target.liberties <= region:
         return False
-    if not board.boundary(region) <= target.stones:
+    if not board.boundary(region) <= target.stones or not history_clear(diagram, region):
         return False
     outside_stones = board.boundary(target.stones) - region
+    if race:
+        # At most k-1 replies in a k-point phase. A defensive capture
+        # spends one of them inside and leaves at most k-1 points.
+        n = len(region)
+        budget = 1 + (n - 1) * (n - 2) // 2
+        return bool(outside_stones) and support is None and all(
+            len(chain.liberties - region) > budget
+            for chain in board.chains() if chain.stones & outside_stones
+        )
     if not outside_stones:
         return True
     if support is None or support.color != diagram.to_play or not verify_certificate(board, support):
@@ -445,33 +464,68 @@ def sealed_chamber(diagram: Diagram, region: frozenset[int], support: Certificat
     return outside_stones <= frozenset().union(*support.chains)
 
 
-def sealed_star(
-    diagram: Diagram, region: frozenset[int], center: int, support: Certificate | None,
-) -> bool:
-    return (
-        region in diagram.board.components(".")
-        and star_center(diagram.board, region) == center
-        and region - {center} <= target_chain(diagram).liberties
-        and sealed_chamber(diagram, region, support)
-    )
+def nakade_points(board: Board, target: Chain, region: frozenset[int]) -> tuple[str, frozenset[int]]:
+    """Find vital vertices in a sealed region. Check the enclosure separately."""
+    if len(region) > 6 or not target.liberties <= region:
+        return "", frozenset()
+    empty = board.empty_in(region)
+    if len(region) <= 2 and empty <= target.liberties:
+        return "small-nakade", empty
+    center = star_center(board, region)
+    if center is not None and region - {center} <= target.liberties:
+        if center in empty:
+            return "star-nakade", frozenset({center})
+        return "finish-nakade", empty
+    neighbors = {p: frozenset(adjacency(board.size)[p]) & region for p in region}
+    if len(region) == 4 and region <= board.boundary(target.stones) and all(
+        len(ns) == 2 for ns in neighbors.values()
+    ):
+        # In a square, an invading pair along one edge touches both other
+        # corners. With an existing singleton, extend along an edge first.
+        occupied = region - empty
+        if len(occupied) == 1:
+            return "square-nakade", neighbors[next(iter(occupied))]
+        return "square-nakade", empty
+    if len(region) in (5, 6) and empty == region:
+        # The hub touches every vertex except the opposite square corner.
+        # Two arms link that corner to the hub, so the defender cannot
+        # disconnect both arms before the invasion covers the chamber.
+        for hub, arms in neighbors.items():
+            if len(arms) == len(region) - 2 and region - {hub} <= target.liberties:
+                opposite, = region - arms - {hub}
+                if len(neighbors[opposite] & arms) == 2:
+                    return "bulky-nakade", frozenset({hub})
+    return "", frozenset()
 
 
-def compact_nakade(diagram: Diagram, proof: MoveProof) -> bool:
-    board, target, region = diagram.board, target_chain(diagram), proof.eyespace
-    if not sealed_chamber(diagram, region, proof.support) or proof.move not in region:
-        return False
-    if not board.empty_in(region) <= target.liberties:
-        return False
-    if proof.rule == "small-nakade":
-        return 1 <= len(region) <= 2
-    if proof.rule == "square-nakade":
-        return len(region) == 4 and board.empty_in(region) == region and all(
-            len(set(adjacency(board.size)[p]) & region) == 2 for p in region
-        )
-    if proof.rule == "finish-nakade":
-        center = star_center(board, region)
-        return center is not None and board.cells[center] == diagram.to_play
-    return False
+def wall_points(diagram: Diagram, target: Chain, support: Certificate | None) -> frozenset[int]:
+    """Target liberties that can be filled by extending an independent live wall."""
+    board, liberties = diagram.board, target.liberties
+    if len(liberties) < 2 or support is None or support.color != diagram.to_play:
+        return frozenset()
+    if not history_clear(diagram, liberties) or any(r & liberties for r in support.regions):
+        return frozenset()
+    wall = frozenset().union(*support.chains)
+    if not board.boundary(target.stones | liberties) <= wall or not verify_certificate(board, support):
+        return frozenset()
+    shared = liberties & board.boundary(wall)
+    inside = liberties - shared
+    if len(inside) > 2:
+        return frozenset()
+    if len(inside) == 2 and max(inside) not in adjacency(board.size)[min(inside)]:
+        return frozenset()
+    return shared
+
+
+def eye_extensions(board: Board, target: Chain, region: frozenset[int]) -> frozenset[int]:
+    """Points that make every missing empty point adjacent to the extended chain."""
+    missing = board.empty_in(region) - target.liberties
+    if not 1 <= len(missing) <= 3:
+        return frozenset()
+    candidates = region & target.liberties
+    for point in missing:
+        candidates = candidates.intersection(adjacency(board.size)[point])
+    return candidates
 
 
 def capture_candidates(diagram: Diagram) -> frozenset[int]:
@@ -496,9 +550,13 @@ def verify_move_proof(diagram: Diagram, proof: MoveProof) -> bool:
                 return target.liberties == {proof.move} and all(
                     after.cells[p] == "." for p in target.stones
                 )
-            if proof.rule == "star-nakade":
-                return sealed_star(diagram, proof.eyespace, proof.move, proof.support)
-            return compact_nakade(diagram, proof)
+            if proof.rule == "shared-liberties":
+                return proof.eyespace == target.liberties and proof.move in wall_points(diagram, target, proof.support)
+            race = proof.rule == "liberty-race"
+            if not sealed_chamber(diagram, proof.eyespace, proof.support, race=race):
+                return False
+            rule, points = nakade_points(diagram.board, target, proof.eyespace)
+            return (race or proof.rule == rule) and proof.move in points
         if proof.life is None or proof.life.color != target.color:
             return False
         if not verify_certificate(after, proof.life):
@@ -510,6 +568,11 @@ def verify_move_proof(diagram: Diagram, proof: MoveProof) -> bool:
                 proof.eyespace in diagram.board.regions(target.color)
                 and bool(diagram.board.boundary(proof.eyespace) & target.stones)
                 and proof.move in cut_vertices(diagram.board, proof.eyespace)
+            )
+        if proof.rule == "extend-eye":
+            return (
+                proof.eyespace in diagram.board.regions(target.color)
+                and proof.move in eye_extensions(diagram.board, target, proof.eyespace)
             )
         if proof.rule == "capture-to-live":
             return proof.move in capture_candidates(diagram)
@@ -556,6 +619,10 @@ def find_moves(diagram: Diagram) -> Recommendation:
                     for point in sorted(cut_vertices(board, region))
                     if board.cells[point] == "."
                 )
+                candidates.extend(
+                    MoveProof("extend-eye", point, goal, eyespace=region)
+                    for point in sorted(eye_extensions(board, target, region))
+                )
         protected = frozenset().union(*friendly.regions)
         connections = {
             point for stones in friendly.chains
@@ -576,18 +643,19 @@ def find_moves(diagram: Diagram) -> Recommendation:
     else:
         if len(target.liberties) == 1:
             candidates.append(MoveProof("last-liberty", next(iter(target.liberties)), goal))
-        enemy_life, _ = certify_life(board, diagram.to_play)
+        enemy_life, _ = certify_life(board, diagram.to_play, exclude=target.liberties)
         for region in regions:
-            center = star_center(board, region)
-            if center is not None and sealed_star(diagram, region, center, enemy_life):
-                candidates.append(MoveProof(
-                    "star-nakade", center, goal, eyespace=region, support=enemy_life,
-                ))
+            rule, points = nakade_points(board, target, region)
+            if not points:
+                continue
             if sealed_chamber(diagram, region, enemy_life):
-                points = sorted(board.empty_in(region))
-                for rule in ("small-nakade", "square-nakade", "finish-nakade"):
-                    if points and compact_nakade(diagram, MoveProof(rule, points[0], goal, region, support=enemy_life)):
-                        candidates.extend(MoveProof(rule, p, goal, region, support=enemy_life) for p in points)
+                candidates.extend(MoveProof(rule, p, goal, region, support=enemy_life) for p in sorted(points))
+            elif sealed_chamber(diagram, region, None, race=True):
+                candidates.extend(MoveProof("liberty-race", p, goal, region) for p in sorted(points))
+        candidates.extend(
+            MoveProof("shared-liberties", p, goal, target.liberties, support=enemy_life)
+            for p in sorted(wall_points(diagram, target, enemy_life))
+        )
     accepted, rejected = [], []
     successful_moves: set[int] = set()
     checked = 0
@@ -622,14 +690,18 @@ def find_moves(diagram: Diagram) -> Recommendation:
         notes.append("No implemented structural rule produced a verified winning move.")
         if goal == "kill":
             if diagram.forbidden:
-                notes.append("Non-immediate kill theorems are disabled by supplied repetition history.")
-            notes.append("A kill theorem needs a supported sealed shape, no outside liberties, and a proved-alive outside wall.")
+                notes.append("A kill proof needs to exclude repetition of earlier invasions in the chamber.")
+            notes.append("Check for escape liberties, an unsupported eyespace, or a wall that could fall before capture.")
         else:
             notes.append("A living move must yield a pass-life certificate; moves requiring later replies remain unresolved.")
     return Recommendation(status, goal, tuple(sorted(accepted, key=lambda p: p.move)), checked, tuple(dict.fromkeys(rejected)), tuple(notes), reused)
 
 
 RULE_REASONS = {
+    "extend-eye": "Extending the target covers every missing liberty in the region. The resulting chain is pass-alive.",
+    "bulky-nakade": "Taking the hub of this bulky five or rabbity six lets the attacker cover the opposite corner and force capture.",
+    "liberty-race": "The wall has more outside liberties than the defender can fill before this sealed eyespace falls.",
+    "shared-liberties": "Extending an independently living wall consumes an escape liberty. The target has at most one small internal eye.",
     "split-eyespace": "A cut vertex splits a color-enclosed region, possibly containing invaders; the resulting target has a verified life certificate.",
     "connect-to-life": "This joins the target to a proved-alive chain without filling its supporting regions; life is verified after the move.",
     "last-liberty": "This occupies the target's only liberty and legally captures it immediately.",
@@ -637,13 +709,13 @@ RULE_REASONS = {
     "join-chains": "Joining the target to another friendly chain combines their support into a verified life certificate.",
     "capture-to-live": "Capturing a neighboring chain in atari creates a verified life certificate for the target.",
     "small-nakade": "A sealed one- or two-point chamber cannot make two eyes; filling it forces capture under the small-eye theorem.",
-    "square-nakade": "A sealed square-four eyespace satisfies the cycle-four capture theorem; every corner is a killing move.",
+    "square-nakade": "This corner starts or extends a connected invasion of the sealed square four.",
     "finish-nakade": "The attacker already occupies the center of a sealed star; filling a leaf advances its decreasing-size capture strategy.",
 }
 
 
 def move_report(diagram: Diagram) -> dict:
-    from go_formats import SCHEMA, position_to_json
+    from go_formats import SCHEMA, certificate_to_json, position_to_json
 
     recommendation = find_moves(diagram)
     board = diagram.board
@@ -652,13 +724,7 @@ def move_report(diagram: Diagram) -> dict:
         return [board.coord(p) for p in sorted(points)]
 
     def certificate_json(certificate: Certificate | None) -> dict | None:
-        if certificate is None:
-            return None
-        return {
-            "color": certificate.color,
-            "chains": [coordinates(c) for c in certificate.chains],
-            "regions": [coordinates(r) for r in certificate.regions],
-        }
+        return certificate_to_json(board, certificate)
 
     return {
         "schema": SCHEMA,
@@ -772,24 +838,54 @@ def print_report(diagram: Diagram) -> None:
     print("Assumptions: " + report["assumptions"] + ".")
 
 
+def read_puzzle(path: Path, args: argparse.Namespace) -> tuple[Diagram, tuple[str, ...]]:
+    from go_formats import load_position
+
+    node = args.node if args.node in ("last", "setup") else int(args.node)
+    variation = tuple(int(p) for p in args.variation.split(",")) if args.variation else ()
+    loaded = load_position(path, node, variation)
+    board = loaded.diagram.board
+    target = frozenset()
+    if args.target == "marked":
+        target = loaded.suggested_target
+        if not target:
+            raise ValueError("Mark stones of one chain with SGF triangles or supply a target coordinate.")
+    elif args.target:
+        point = board.point(args.target)
+        if board.cells[point] == ".":
+            raise ValueError("The target coordinate must contain a stone.")
+        target = board.component(point)
+    forbidden = loaded.diagram.forbidden | frozenset(
+        Board.parse(previous.read_text(encoding="utf-8-sig")).cells for previous in args.history
+    )
+    turn = {"black": "X", "white": "O"}.get(args.turn, loaded.diagram.to_play)
+    diagram = replace(
+        loaded.diagram, target=target, to_play=turn, forbidden=forbidden,
+        ko=loaded.diagram.ko if args.ko is None else board.point(args.ko),
+    )
+    return diagram, loaded.warnings
+
+
 def main() -> None:
-    from dataclasses import replace
-    from go_formats import export_sgf, load_position, verify_bundle
+    from go_formats import export_sgf, parse_proof_json, verify_bundle
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", nargs="?", choices=("demo", "analyze", "solve", "symmetries", "verify"), default="demo")
     parser.add_argument("file", nargs="?", type=Path, help="ASCII/SGF board, or a JSON bundle for verify")
     parser.add_argument("--version", action="version", version=f"Go Algebra Lab {VERSION}")
-    parser.add_argument("--target", help="A stone in the target chain, e.g. A5; Go columns skip I")
+    parser.add_argument("--target", help="A stone such as A5, or 'marked' to use SGF triangle marks")
+    parser.add_argument("--against", type=Path, help="Verify that a proof matches this independently supplied puzzle")
     parser.add_argument("--turn", choices=("black", "white"), help="Override the SGF side to play; ASCII defaults to Black")
     parser.add_argument("--ko", help="An immediately forbidden ko point, e.g. C4")
     parser.add_argument("--history", type=Path, action="append", default=[], help="Prior full-board file forbidden by positional superko; repeat as needed")
     parser.add_argument("--json", action="store_true", help="Print analysis or move recommendations and certificates as JSON")
-    parser.add_argument("--node", default="0", help="SGF selected-line node index, or last; default loads only the root")
+    parser.add_argument("--node", default="0", help="SGF node index, setup before the first move, or last (default 0)")
     parser.add_argument("--variation", default="", help="Zero-based child choices at SGF forks, separated by commas")
     parser.add_argument("--output", type=Path, help="Save a self-contained JSON proof bundle (solve only)")
     parser.add_argument("--sgf-out", type=Path, help="Export standalone puzzle and recommended moves as SGF (solve only)")
     args = parser.parse_args()
+    if args.against and args.command != "verify":
+        parser.error("--against requires verify.")
     try:
         if args.command == "demo":
             if any((args.file, args.target, args.json, args.ko, args.history, args.turn, args.variation, args.output, args.sgf_out)) or args.node != "0":
@@ -814,35 +910,36 @@ def main() -> None:
         if args.file is None:
             parser.error("Supply a board file.")
         if args.command == "verify":
-            if any((args.target, args.ko, args.history, args.turn, args.variation, args.output, args.sgf_out)) or args.node != "0":
-                parser.error("verify reads its complete position and rules from the JSON bundle.")
-            result = verify_bundle(json.loads(args.file.read_text(encoding="utf-8")))
+            if args.output or args.sgf_out:
+                parser.error("verify does not write output files.")
+            expected = None
+            if args.against:
+                if not args.target:
+                    parser.error("--against needs --target so the expected chain is explicit.")
+                expected, _ = read_puzzle(args.against, args)
+            elif any((args.target, args.ko, args.history, args.turn, args.variation)) or args.node != "0":
+                parser.error("Supply --against to compare with a separate input.")
+            result = verify_bundle(parse_proof_json(args.file.read_text(encoding="utf-8")), expected=expected)
+            result["matched_input"] = expected is not None
+            if expected is not None:
+                result["message"] += " The puzzle and repetition context match."
             print(json.dumps(result, indent=2) if args.json else result["message"])
             return
         if (args.output or args.sgf_out) and args.command != "solve":
             parser.error("--output and --sgf-out require solve.")
-        destinations = [p.resolve() for p in (args.output, args.sgf_out) if p is not None]
-        if args.file.resolve() in destinations or len(set(destinations)) != len(destinations):
-            parser.error("Output files must be distinct from the input and from each other.")
-        node = "last" if args.node == "last" else int(args.node)
-        variation = tuple(int(p) for p in args.variation.split(",")) if args.variation else ()
-        loaded = load_position(args.file, node, variation)
-        board = loaded.diagram.board
-        target = frozenset()
-        if args.target:
-            point = board.point(args.target)
-            if board.cells[point] == ".":
-                parser.error("The target coordinate must contain a stone.")
-            target = board.component(point)
-        forbidden = loaded.diagram.forbidden | frozenset(Board.parse(path.read_text()).cells for path in args.history)
-        diagram = replace(
-            loaded.diagram, target=target,
-            to_play=loaded.diagram.to_play if args.turn is None else ("X" if args.turn == "black" else "O"),
-            ko=loaded.diagram.ko if args.ko is None else board.point(args.ko), forbidden=forbidden,
-        )
+        paths = [args.file, *args.history]
+        for output in (args.output, args.sgf_out):
+            if output is None:
+                continue
+            if any(output.resolve() == p.resolve() or
+                   (output.exists() and p.exists() and output.samefile(p)) for p in paths):
+                parser.error("Output files must be distinct from each input and from each other.")
+            paths.append(output)
+        diagram, warnings = read_puzzle(args.file, args)
+        board = diagram.board
         report = move_report(diagram) if args.command == "solve" else None
         if report is not None:
-            report["input_warnings"] = list(loaded.warnings)
+            report["input_warnings"] = list(warnings)
             # Prepare both outputs before writing either one.
             sgf = export_sgf(diagram, report) if args.sgf_out else None
             if args.output:
@@ -853,7 +950,7 @@ def main() -> None:
             if args.command not in ("analyze", "solve"):
                 parser.error("--json is supported by analyze and solve.")
             result = report if report is not None else analyze(diagram)
-            result["input_warnings"] = list(loaded.warnings)
+            result["input_warnings"] = list(warnings)
             print(json.dumps(result, indent=2))
         elif args.command == "analyze":
             print_report(diagram)
@@ -869,7 +966,7 @@ def main() -> None:
                     ))
             print("\n" + json.dumps(diagram.symmetry_report(), indent=2))
         if not args.json:
-            for warning in loaded.warnings:
+            for warning in warnings:
                 print("Input note: " + warning)
     except (OSError, ValueError) as error:
         parser.error(str(error))

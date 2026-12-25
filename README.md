@@ -1,10 +1,10 @@
 # Go Algebra Lab
 
-Version 0.2.0 — structural rules, SGF puzzles, and verifiable results.
+Version 0.3.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 A mathematical Go life/death rule engine with **no move-sequence search,
 neural networks, training data, or learned evaluations**.
-Python 3.10+; no third-party packages.
+It runs on Python 3.10+ with the standard library.
 
 It can now **recommend living and killing moves** for supported positions,
 with certificates and explicit rule assumptions. It remains a partial solver:
@@ -23,6 +23,8 @@ python3 go_algebra.py solve examples/connect_to_life.txt --target C3
 python3 go_algebra.py solve examples/capture.txt --target C3 --json
 python3 go_algebra.py solve examples/sealed_three.sgf --target A7 --output proof.json --sgf-out result.sgf
 python3 go_algebra.py verify proof.json
+python3 go_algebra.py solve examples/marked_setup.sgf --node setup --target marked --output marked.json
+python3 go_algebra.py verify marked.json --against examples/marked_setup.sgf --node setup --target marked
 python3 go_algebra.py analyze examples/two_eyes.txt --target A5
 python3 go_algebra.py symmetries examples/straight_three.txt
 python3 go_algebra.py analyze examples/two_eyes.txt --json
@@ -32,10 +34,9 @@ python3 benchmark.py --symmetries
 
 GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
 and 3.13 for pushes and pull requests. The project uses only Python's standard
-library. The 26 authored regression cases cover 208 checks under all eight
-symmetries; this is a regression corpus, not a representative measure of
-general tsumego strength. The first version matched 19 of these 26 expectations;
-this version matches all 26, including the original refusal cases.
+library. The 35 authored regression cases cover 280 checks under all eight
+symmetries. They measure performance on these specific positions, including
+expected refusals. They cannot estimate accuracy on arbitrary tsumego.
 
 Input is a square text board: `X` is Black, `O` is White, `.` is empty.
 Coordinates start at A1 at the bottom left; column I is skipped.
@@ -61,10 +62,14 @@ rejects zero-liberty chains but does not reconstruct a legal move history.
 | Join chains | Shared liberties of two friendly chains, even if neither is proved alive | Their combined support supplies a life certificate after joining. |
 | Capture to live | Last liberties of nearby opposing chains in atari | The capture gives the target a life certificate. |
 | Capture at the last liberty | The target's sole liberty | The move is legal and actually removes the target. |
-| Star nakade | The center of an eyespace graph `K1,k`, with 2–4 leaves | The space is sealed, the target has no outside liberties, and all neighboring opponent chains are certified alive. |
+| Extend an eye | A liberty next to every uncovered empty point in a region | The resulting chain has two certified vital regions. |
+| Star nakade | The center of an eyespace graph `K1,k`, with 2–4 leaves | The chamber is sealed, its leaves are target liberties, and the wall is secure. |
 | Small-eye capture | Points in a sealed one- or two-point chamber | The decreasing-size capture theorem applies. |
 | Square-four capture | Corners of a sealed four-cycle | The square-four theorem applies with a safe outside wall. |
 | Continue nakade | Empty leaves around an existing invading center | The star capture invariant still holds. |
+| Bulky five or rabbity six | The hub of a square with one or two extra arms | The sealed chamber has two paths from the hub to the opposite corner. |
+| Liberty race | A vital point of a supported chamber shape | Every outside chain has enough liberties to outlast the capture bound. |
+| Shared liberties | A target liberty touching a living attacker | An independently secure wall seals all exits and leaves at most one small internal eye. |
 
 The star family includes straight three, bent three, T four, and cross five.
 It is a graph rule, not a learned pattern table. Its proof also handles a
@@ -89,8 +94,11 @@ ASCII input remains supported. UTF-8 SGF FF[4] input accepts square boards of
 size 2–25, root setup (`AB`, `AW`, `AE`), compressed point ranges, `PL`, handicap
 turn defaults, captures, passes, and selected recorded variations.
 
-The default loads **only the root node**. Recorded solution moves are not used
-to solve the puzzle. To inspect a game position already recorded in an SGF:
+The default loads **only the root node**. Use `--node setup` to assemble
+several setup nodes, stopping before recorded play. With `--target marked`,
+SGF triangles (`TR`) must identify stones on just one chain. Ambiguous marks
+require an explicit coordinate. To inspect an already recorded position, use
+an index or `last`.
 
 ```bash
 python3 go_algebra.py analyze game.sgf --node last
@@ -101,10 +109,10 @@ Node indices count along the selected line, starting at zero. Variation indices
 select children at forks, also starting at zero. Without an explicit child,
 the first is selected and reported. Replaying supplied moves loads a position;
 it does not search future play. `--turn` overrides the imported side to play.
-Imported ko and past boards are retained. Illegal moves, non-root board edits,
+Imported ko and past boards are retained. Illegal moves, setup edits after play,
 conflicting setup, rectangular boards, and illegal-move `KO` overrides are
 rejected. `RU` labels are reported but do not change this engine's fixed rules;
-`VW` never crops the board. Other annotations do not influence solving.
+`VW` never crops the board. The engine never reads a solution to infer a move.
 
 `solve --output proof.json` writes the exact input position, repetition context,
 rule identifiers, and witnesses. `verify proof.json` checks the submitted
@@ -112,7 +120,8 @@ certificates without calling the solver or reselecting moves. It rejects altered
 moves, invalid certificates, and inconsistent objectives. An unresolved bundle
 contains **zero proved claims**. A valid bundle proves its own embedded input;
 it does not authenticate who produced the file. Human explanations and timing
-fields are descriptive metadata, not additional mathematical claims.
+fields are descriptive metadata. To bind the proof to a particular puzzle,
+use `verify --against` with the same target, turn, ko and history options.
 
 `--sgf-out result.sgf` writes a standalone puzzle with target marks and one-move
 recommendation variations. This is not a lossless edit of the original SGF.
@@ -122,12 +131,14 @@ must differ from the input and from one another.
 
 ## Results and repetition rules
 
-- `PROVEN_LIVE_MOVE`: a recommended move makes the target pass-alive immediately.
-- `PROVEN_KILL_MOVE`: a move captures immediately or satisfies the sealed-star
-  theorem for forcing capture. This is about the target, not winning the game.
-- `TARGET_ALREADY_ALIVE`: a current structural certificate proves pass-life.
-- `UNRESOLVED`: no implemented rule establishes a move; this does not mean dead
-  or impossible. The output does not claim to list every winning move.
+| Result | Meaning |
+| --- | --- |
+| `PROVEN_LIVE_MOVE` | A recommended move makes the target pass-alive immediately. |
+| `PROVEN_KILL_MOVE` | The move captures the target or a structural rule proves that capture can be forced. |
+| `TARGET_ALREADY_ALIVE` | A current structural certificate proves pass-life. |
+| `UNRESOLVED` | No rule proves a move. The position might still have a solution. |
+
+The output only covers the marked chain. Other winning moves may exist.
 
 Rules assume no suicide and a standalone starting position. For an existing
 game, `--ko C6` prohibits a current ko point. Repeated `--history prior.txt`
@@ -135,9 +146,9 @@ options provide full-board positions forbidden under **positional superko**.
 The board size must match. Situational-superko rules are not implemented.
 
 Living moves and immediate captures check their resulting boards against this
-history. **Non-immediate kill claims are disabled whenever prior forbidden positions are
-supplied:** a historical restriction could forbid a later capturing move even
-when today's move is legal. The program does not search to resolve that issue.
+history. A forced kill also requires that no earlier forbidden board has an
+attacking stone anywhere in the rule's invasion area. This conservative test
+rules out repetitions even after a defender temporarily captures an invasion.
 Supplied ko points and historical boards transform with the current diagram.
 
 ## What the mathematics does
@@ -225,6 +236,11 @@ not game turns. The move rules use these witnesses to certify their conclusions.
 | `sealed_two.txt` | White B6 or C6 kills | A fully sealed two-point chamber. |
 | `sealed_square.txt` | Four White killing moves | The four-cycle capture theorem. |
 | `finish_nakade.txt` | White B6 or D6 continues the kill | Preserves the existing invading center. |
+| `bulky_five.txt` | C6 lives or kills | The hub connects two paths to the far corner. |
+| `rabbity_six.txt` | C5 lives or kills | The six-point chamber has the same two paths. |
+| `short_race.txt` | White C6 kills | Outside liberties protect the wall long enough. |
+| `extend_eye.txt` | Four Black living moves | A stone can bring the last uncovered point within reach. |
+| `shared_wall.txt` | Six White killing moves | The living wall can close all six exits. |
 
 These are synthetic full-board structural examples, not an imported tsumego
 collection. The straight-three example has outside space and is not presented

@@ -7,6 +7,8 @@ used by the solver. No external packages are required.
 
 from __future__ import annotations
 
+import json
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -17,6 +19,34 @@ from go_algebra import (
 
 SCHEMA = "go-algebra-proof-v1"
 KNOWN_SGF_PROPERTIES = set("B W KO MN AB AE AW PL C DM GB GW HO N UC V BM DO IT TE AR CR DD LB LN MA SL SQ TR AP CA FF GM ST SZ AN BR BT CP DT EV GN GC ON OT PB PC PW RE RO RU SO TM US WR WT BL OB OW WL FG PM VW HA KM TB TW".split())
+
+
+def parse_proof_json(text: str) -> dict:
+    """Decode a proof without silently selecting one of two conflicting fields."""
+    def unique_fields(pairs: list[tuple[str, object]]) -> dict:
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f"Duplicate field {key!r} in proof JSON.")
+            result[key] = value
+        return result
+
+    def finite_number(token: str) -> float:
+        value = float(token)
+        if not math.isfinite(value):
+            raise ValueError("Proof JSON cannot contain non-finite numbers.")
+        return value
+
+    if not isinstance(text, str):
+        raise ValueError("Proof JSON must be text.")
+    try:
+        bundle = json.loads(text, object_pairs_hook=unique_fields,
+                            parse_constant=finite_number, parse_float=finite_number)
+    except RecursionError:
+        raise ValueError("Proof JSON is nested too deeply.") from None
+    if not isinstance(bundle, dict):
+        raise ValueError("The proof JSON must contain an object.")
+    return bundle
 
 
 def position_to_json(diagram: Diagram) -> dict:
@@ -31,15 +61,30 @@ def position_to_json(diagram: Diagram) -> dict:
 
 
 def board_from_rows(rows: object) -> Board:
-    if not isinstance(rows, list) or not rows or any(not isinstance(r, str) for r in rows):
-        raise ValueError("Position rows must be a nonempty list of strings.")
-    return Board.parse("\n".join(rows))
+    # Each JSON row is one exact row. The more permissive ASCII reader would
+    # discard blank rows and interpret embedded newlines as extra rows.
+    if not isinstance(rows, list) or not 2 <= len(rows) <= 25 or any(
+        not isinstance(row, str) or len(row) != len(rows) for row in rows
+    ):
+        raise ValueError("Position rows must be a square grid of 2 to 25 strings.")
+    board = Board(len(rows), "".join(rows))
+    board.validate()
+    return board
+
+
+def point_from_json(board: Board, value: object) -> int:
+    if not isinstance(value, str) or not value.isascii() or not 2 <= len(value) <= 3:
+        raise ValueError("Expected a Go coordinate such as C4.")
+    point = board.point(value)
+    if value.upper() != board.coord(point):
+        raise ValueError(f"Invalid proof coordinate {value!r}.")
+    return point
 
 
 def points_from_json(board: Board, values: object) -> frozenset[int]:
-    if not isinstance(values, list) or any(not isinstance(v, str) for v in values):
-        raise ValueError("A point list must contain coordinate strings.")
-    points = frozenset(board.point(v) for v in values)
+    if not isinstance(values, list) or len(values) > board.size**2:
+        raise ValueError("Expected a list of board coordinates.")
+    points = frozenset(point_from_json(board, v) for v in values)
     if len(points) != len(values):
         raise ValueError("Duplicate coordinates in a proof.")
     return points
@@ -48,16 +93,23 @@ def points_from_json(board: Board, values: object) -> frozenset[int]:
 def position_from_json(value: object) -> Diagram:
     if not isinstance(value, dict) or value.get("rules") != "no-suicide/positional-superko":
         raise ValueError("Missing position or unsupported proof rules.")
+    if set(value) != {"rows", "to_play", "target", "ko", "forbidden", "rules"}:
+        raise ValueError("Incomplete or unknown fields in the proof position.")
     board = board_from_rows(value.get("rows"))
     if not isinstance(value.get("forbidden"), list):
         raise ValueError("Forbidden history must be a list of boards.")
-    historical = [board_from_rows(rows) for rows in value["forbidden"]]
-    if any(p.size != board.size for p in historical):
-        raise ValueError("Historical board sizes must match the current board.")
-    ko = value.get("ko")
+    historical = set()
+    for rows in value["forbidden"]:
+        previous = board_from_rows(rows)
+        if previous.size != board.size:
+            raise ValueError("Historical board sizes must match the current board.")
+        if previous.cells in historical:
+            raise ValueError("Duplicate board in the forbidden position set.")
+        historical.add(previous.cells)
+    ko = value["ko"]
     return Diagram(
-        board, points_from_json(board, value.get("target")), value.get("to_play"),
-        None if ko is None else board.point(ko), frozenset(p.cells for p in historical),
+        board, points_from_json(board, value["target"]), value["to_play"],
+        None if ko is None else point_from_json(board, ko), frozenset(historical),
     )
 
 
@@ -76,18 +128,49 @@ def certificate_from_json(board: Board, value: object) -> Certificate | None:
         return None
     if not isinstance(value, dict) or value.get("color") not in ("X", "O"):
         raise ValueError("Invalid life certificate.")
-    if not isinstance(value.get("chains"), list) or not isinstance(value.get("regions"), list):
-        raise ValueError("Certificate chains and regions must be lists.")
+    if set(value) != {"color", "chains", "regions"}:
+        raise ValueError("Incomplete or unknown fields in a life certificate.")
+    for key in ("chains", "regions"):
+        groups = value[key]
+        if not isinstance(groups, list) or len(groups) > board.size**2 or any(
+            not isinstance(group, list) or not group for group in groups
+        ) or sum(map(len, groups)) > board.size**2:
+            raise ValueError("Certificate groups must be lists of nonempty board point sets.")
     return Certificate(value["color"],
         tuple(points_from_json(board, c) for c in value["chains"]),
         tuple(points_from_json(board, r) for r in value["regions"]))
 
 
-def verify_bundle(bundle: object) -> dict:
-    """Validate only the submitted witnesses. Never call find_moves()."""
+def _validate_witness_fields(diagram: Diagram, proof: MoveProof) -> None:
+    """Reject evidence unrelated to a rule, even when its main claim is valid."""
+    if proof.rule in {"last-liberty", "join-chains", "capture-to-live", "connect-to-life"} and proof.eyespace:
+        raise ValueError(f"The {proof.rule} rule has no eyespace witness.")
+    if proof.goal == "kill" and proof.life is not None:
+        raise ValueError("A kill proof cannot claim a post-move life certificate.")
+    support = proof.support
+    if support is None:
+        return
+    if proof.rule in {"last-liberty", "join-chains", "capture-to-live", "split-eyespace", "extend-eye", "liberty-race"}:
+        raise ValueError(f"The {proof.rule} rule has no pre-move support witness.")
+    # v1 writes an empty certificate when the sealed chamber has no outside
+    # stones to protect. The rule checker below still enforces any required wall.
+    if support.color != diagram.to_play or (
+        (support.chains or support.regions) and not verify_certificate(diagram.board, support)
+    ):
+        raise ValueError("Invalid pre-move support certificate.")
+
+
+def verify_bundle(bundle: object, expected: Diagram | None = None) -> dict:
+    """Check the submitted claims, optionally bound to an independent puzzle.
+
+    Equality here includes the orientation, complete chain, turn, ko and history.
+    An unresolved result has no claims to check. Never call find_moves().
+    """
     if not isinstance(bundle, dict) or bundle.get("schema") != SCHEMA:
         raise ValueError("Unsupported proof bundle schema.")
     diagram = position_from_json(bundle.get("position"))
+    if expected is not None and diagram != expected:
+        raise ValueError("The proof position does not match the expected diagram, target, turn, ko or history.")
     board = diagram.board
     if not diagram.target:
         raise ValueError("A proof bundle must select a target chain.")
@@ -99,12 +182,14 @@ def verify_bundle(bundle: object) -> dict:
     if bundle.get("to_play") != ("Black" if diagram.to_play == "X" else "White"):
         raise ValueError("Reported side to play disagrees with the input position.")
     moves, status = bundle.get("moves"), bundle.get("status")
-    if not isinstance(moves, list):
-        raise ValueError("Proof moves must be a list.")
+    if not isinstance(moves, list) or len(moves) > board.cells.count("."):
+        raise ValueError("Proof moves must be a list no longer than the number of empty points.")
+    if status != "TARGET_ALREADY_ALIVE" and bundle.get("life_certificate_now") is not None:
+        raise ValueError("Only an already-alive claim can include a current life certificate.")
     if status == "UNRESOLVED":
         if moves:
             raise ValueError("An unresolved result cannot claim winning moves.")
-        return {"valid": True, "claims_verified": 0, "message": "No winning claim was made; unresolved is not a proof of impossibility."}
+        return {"valid": True, "claims_verified": 0, "message": "No winning claim was submitted. The outcome remains unresolved."}
     if status == "TARGET_ALREADY_ALIVE":
         certificate = certificate_from_json(board, bundle.get("life_certificate_now"))
         if moves or certificate is None or certificate.color != board.cells[min(diagram.target)]:
@@ -118,7 +203,9 @@ def verify_bundle(bundle: object) -> dict:
     for value in moves:
         if not isinstance(value, dict) or not isinstance(value.get("rule"), str) or value["rule"] not in RULE_REASONS:
             raise ValueError("Unknown move rule.")
-        point = board.point(value.get("move"))
+        if set(value) - {"move", "rule", "reason", "eyespace", "life_certificate_after_move", "support_certificate_before_move"}:
+            raise ValueError("Unknown field in move proof.")
+        point = point_from_json(board, value.get("move"))
         if point in seen:
             raise ValueError("Duplicate winning move.")
         seen.add(point)
@@ -126,6 +213,7 @@ def verify_bundle(bundle: object) -> dict:
             points_from_json(board, value.get("eyespace")),
             certificate_from_json(board, value.get("life_certificate_after_move")),
             certificate_from_json(board, value.get("support_certificate_before_move")))
+        _validate_witness_fields(diagram, proof)
         if not verify_move_proof(diagram, proof):
             raise ValueError(f"Move {board.coord(point)} failed certificate verification.")
     return {"valid": True, "claims_verified": len(moves), "message": f"Verified {len(moves)} winning-move certificate(s)."}
@@ -252,9 +340,20 @@ def scalar(properties: dict, name: str, default: str) -> str:
 class LoadedPosition:
     diagram: Diagram
     warnings: tuple[str, ...] = ()
+    suggested_target: frozenset[int] = frozenset()
+
+
+def marked_chain(board: Board, triangles: list[str]) -> frozenset[int]:
+    """Suggest a target only if every triangle belongs to one stone chain."""
+    points = sgf_points(triangles, board.size)
+    if not points or board.cells[min(points)] == ".":
+        return frozenset()
+    chain = board.component(min(points))
+    return chain if points <= chain else frozenset()
 
 
 def load_sgf(source: str, node: int | str = 0, variation: tuple[int, ...] = ()) -> LoadedPosition:
+    """Load the root, a recorded position, or the setup preceding the first move."""
     root = SGFParser(source).parse()
     if scalar(root.properties, "GM", "1") != "1":
         raise ValueError("Only Go SGF games (GM[1]) are supported.")
@@ -272,47 +371,62 @@ def load_sgf(source: str, node: int | str = 0, variation: tuple[int, ...] = ()) 
     board = Board(sizes[0], "." * sizes[0]**2) if 2 <= sizes[0] <= 25 else None
     if board is None:
         raise ValueError("SGF board size must be from 2 through 25.")
-    if node != "last" and (type(node) is not int or node < 0):
-        raise ValueError("SGF node must be a nonnegative index or 'last'.")
+    if node not in ("last", "setup") and (type(node) is not int or node < 0):
+        raise ValueError("SGF node must be a nonnegative index, 'setup', or 'last'.")
     if any(type(v) is not int or v < 0 for v in variation):
         raise ValueError("Variation indices must be nonnegative integers.")
-    try:
-        handicap = int(scalar(root.properties, "HA", "0"))
-    except ValueError:
-        raise ValueError("Invalid SGF handicap.") from None
-    if handicap == 1 or handicap < 0:
-        raise ValueError("An SGF handicap must be zero or at least two.")
-    to_play, ko = ("O" if handicap >= 2 else "X"), None
+    to_play, ko = "X", None
+    handicap_seen = player_set = False
     forbidden: set[str] = set()
     warnings = []
-    if "RU" in root.properties:
-        warnings.append("The SGF rules label is not interpreted; analysis uses no suicide and positional superko.")
+    triangles = []
     current, index, branch = root, 0, 0
     while True:
         properties = current.properties
+        if "RU" in properties:
+            warnings.append("The solver uses no suicide and positional superko regardless of the SGF rules label.")
         unknown = sorted(set(properties) - KNOWN_SGF_PROPERTIES)
         if unknown:
             warnings.append("Ignored unknown SGF properties: " + ", ".join(unknown) + ".")
-        if index and any(k in properties for k in ("SZ", "GM", "FF", "CA", "HA")):
+        if index and any(k in properties for k in ("SZ", "GM", "FF", "CA")):
             raise ValueError("SGF root properties cannot be changed along a selected line.")
-        setup = any(k in properties for k in ("AB", "AW", "AE", "PL"))
+        if "HA" in properties:
+            if handicap_seen or forbidden:
+                raise ValueError("An SGF handicap may be specified only once, before play begins.")
+            try:
+                handicap = int(scalar(properties, "HA", "0"))
+            except ValueError:
+                raise ValueError("Invalid SGF handicap.") from None
+            if handicap == 1 or handicap < 0:
+                raise ValueError("An SGF handicap must be zero or at least two.")
+            handicap_seen = True
+            if not player_set and handicap >= 2:
+                to_play = "O"
+        edits = any(k in properties for k in ("AB", "AW", "AE"))
         moves = [k for k in ("B", "W") if k in properties]
-        if len(moves) > 1 or (moves and setup):
+        if len(moves) > 1 or (moves and (edits or "PL" in properties)):
             raise ValueError("SGF setup and move properties cannot share a node, nor can B and W.")
-        if index and any(k in properties for k in ("AB", "AW", "AE")):
-            raise ValueError("Non-root SGF setup edits are unsupported; export that node as a fresh puzzle.")
-        occupied: set[int] = set()
-        cells = list(board.cells)
-        for prop, color in (("AB", "X"), ("AW", "O"), ("AE", ".")):
-            points = sgf_points(properties.get(prop, []), board.size)
-            if points & occupied:
-                raise ValueError("Conflicting SGF setup properties.")
-            occupied.update(points)
-            for point in points:
-                cells[point] = color
-        board = Board(board.size, "".join(cells))
-        board.validate()
+        if node == "setup" and moves:
+            raise ValueError("The SGF root already contains a move. Use --node 0 to load it.")
+        if edits:
+            if forbidden:
+                raise ValueError(f"SGF node {index} edits stones after play began. Export it as a fresh puzzle.")
+            occupied: set[int] = set()
+            cells = list(board.cells)
+            for prop, color in (("AB", "X"), ("AW", "O"), ("AE", ".")):
+                points = sgf_points(properties.get(prop, []), board.size)
+                if points & occupied:
+                    raise ValueError(f"Conflicting SGF setup properties at node {index}.")
+                occupied.update(points)
+                for point in points:
+                    cells[point] = color
+            # A setup may temporarily have no liberties until a later AE edit.
+            # Validate the assembled position before play or at the chosen node.
+            board = Board(board.size, "".join(cells))
+        if node != "setup" or edits or "TR" in properties:
+            triangles = properties.get("TR", [])
         if "PL" in properties:
+            player_set = True
             player = scalar(properties, "PL", "")
             if player not in ("B", "W"):
                 raise ValueError("SGF PL must be B or W.")
@@ -325,6 +439,7 @@ def load_sgf(source: str, node: int | str = 0, variation: tuple[int, ...] = ()) 
         if "VW" in properties:
             warnings.append("SGF view cropping was ignored; the complete board is used.")
         if moves:
+            board.validate()
             color = "X" if moves[0] == "B" else "O"
             if color != to_play:
                 raise ValueError(f"SGF node {index} contains an out-of-turn move.")
@@ -340,10 +455,15 @@ def load_sgf(source: str, node: int | str = 0, variation: tuple[int, ...] = ()) 
                 ko = next(iter(captured)) if len(captured) == 1 and len(own.stones) == 1 and own.liberties == captured else None
             forbidden.add(previous.cells)
             to_play = "O" if to_play == "X" else "X"
-        if index == node or (node == "last" and not current.children):
+        if index == node or (node in ("last", "setup") and not current.children):
             break
         if not current.children:
             raise ValueError(f"SGF selected line ends at node {index}, before requested node {node}.")
+        # A fork containing only moves belongs to the recorded solution. Do not
+        # select a variation or infer the player from any of its children.
+        if node == "setup" and all("B" in child.properties or "W" in child.properties
+                                   for child in current.children):
+            break
         selected = 0
         if len(current.children) > 1:
             if branch < len(variation):
@@ -353,13 +473,22 @@ def load_sgf(source: str, node: int | str = 0, variation: tuple[int, ...] = ()) 
                 warnings.append("Selected the first child at an SGF fork; use --variation to choose another.")
         if selected >= len(current.children):
             raise ValueError("SGF variation index is outside the available children.")
-        current = current.children[selected]
+        child = current.children[selected]
+        if node == "setup" and ("B" in child.properties or "W" in child.properties):
+            break
+        current = child
         index += 1
     if branch < len(variation):
         raise ValueError("The variation path has indices beyond the selected SGF node.")
     if forbidden:
         warnings.append("Recorded history is retained; non-immediate kill theorems may remain unresolved.")
-    return LoadedPosition(Diagram(board, to_play=to_play, ko=ko, forbidden=frozenset(forbidden)), tuple(dict.fromkeys(warnings)))
+    diagram = Diagram(board, to_play=to_play, ko=ko, forbidden=frozenset(forbidden))
+    try:
+        target = marked_chain(board, triangles)
+    except ValueError as error:
+        warnings.append(f"Ignored invalid SGF triangle marks. {error}")
+        target = frozenset()
+    return LoadedPosition(diagram, tuple(dict.fromkeys(warnings)), target)
 
 
 def load_position(path: Path, node: int | str = 0, variation: tuple[int, ...] = ()) -> LoadedPosition:

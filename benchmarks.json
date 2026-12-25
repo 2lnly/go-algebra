@@ -1,6 +1,15 @@
 {
   "description": "Authored structural regressions, not a representative tsumego strength benchmark.",
   "cases": [
+    {"id":"bulky-five-kill","file":"examples/bulky_five.txt","target":"A7","turn":"O","status":"PROVEN_KILL_MOVE","moves":["C6"]},
+    {"id":"rabbity-six-kill","file":"examples/rabbity_six.txt","target":"A7","turn":"O","status":"PROVEN_KILL_MOVE","moves":["C5"]},
+    {"id":"bulky-five-live","file":"examples/bulky_five.txt","target":"A7","turn":"X","status":"PROVEN_LIVE_MOVE","moves":["C6"]},
+    {"id":"rabbity-six-live","file":"examples/rabbity_six.txt","target":"A7","turn":"X","status":"PROVEN_LIVE_MOVE","moves":["C5"]},
+    {"id":"short-race","file":"examples/short_race.txt","target":"A7","turn":"O","status":"PROVEN_KILL_MOVE","moves":["C6"]},
+    {"id":"invaded-square","file":"examples/invaded_square.txt","target":"A7","turn":"O","status":"PROVEN_KILL_MOVE","moves":["C6","B5"]},
+    {"id":"shared-wall","file":"examples/shared_wall.txt","target":"A7","turn":"O","status":"PROVEN_KILL_MOVE","moves":["D7","D6","D5","A4","B4","C4"]},
+    {"id":"close-the-gap","file":"examples/close_the_gap.txt","target":"A7","turn":"O","status":"PROVEN_KILL_MOVE","moves":["B5"]},
+    {"id":"extend-eye","file":"examples/extend_eye.txt","target":"A7","turn":"X","status":"PROVEN_LIVE_MOVE","moves":["C6","B5","D5","C4"]},
     {"id":"two-eyes-live","file":"examples/two_eyes.txt","target":"A5","turn":"X","status":"TARGET_ALREADY_ALIVE","moves":[]},
     {"id":"two-eyes-cannot-kill","file":"examples/two_eyes.txt","target":"A5","turn":"O","status":"TARGET_ALREADY_ALIVE","moves":[]},
     {"id":"open-three-live","file":"examples/straight_three.txt","target":"A5","turn":"X","status":"PROVEN_LIVE_MOVE","moves":["C4"]},

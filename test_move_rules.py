@@ -139,10 +139,13 @@ class ConservativeGuards(unittest.TestCase):
         proof = find_moves(diagram).moves[0]
         self.assertFalse(verify_move_proof(diagram, replace(proof, life=None)))
 
-    def test_prior_history_disables_nonlocal_kill_guarantee(self):
+    def test_only_potentially_conflicting_history_blocks_the_kill(self):
         diagram = problem("sealed_three.txt", "A7", "O")
         proof = find_moves(diagram).moves[0]
-        with_history = replace(diagram, forbidden=frozenset({diagram.board.cells}))
+        unrelated = replace(diagram, forbidden=frozenset({diagram.board.cells}))
+        self.assertTrue(verify_move_proof(unrelated, proof))
+        invaded = problem("finish_nakade.txt", "A7", "O")
+        with_history = replace(diagram, forbidden=frozenset({invaded.board.cells}))
         self.assertEqual(find_moves(with_history).status, "UNRESOLVED")
         self.assertFalse(verify_move_proof(with_history, proof))
 

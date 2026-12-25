@@ -77,7 +77,18 @@ class ExtendedRules(unittest.TestCase):
             cells[diagram.board.point(hole)] = "."
             board = Board(7, "".join(cells))
             open_diagram = Diagram(board, board.component(0), "O")
-            self.assertEqual(find_moves(open_diagram).status, "UNRESOLVED")
+            # An opening onto a living wall with just two internal points
+            # can now be closed. A larger or already invaded one cannot.
+            if filename == "sealed_two.txt":
+                self.assertEqual({(p.rule, board.coord(p.move)) for p in find_moves(open_diagram).moves},
+                                 {("shared-liberties", "B5")})
+            else:
+                self.assertEqual(find_moves(open_diagram).status, "UNRESOLVED")
+            # A genuine escape through the wall must still block the proof.
+            beyond = {"sealed_two.txt": "B4", "sealed_square.txt": "B3", "finish_nakade.txt": "F6"}
+            cells[diagram.board.point(beyond[filename])] = "."
+            board = Board(7, "".join(cells))
+            self.assertEqual(find_moves(Diagram(board, board.component(0), "O")).status, "UNRESOLVED")
             for proof in find_moves(diagram).moves:
                 self.assertFalse(verify_move_proof(diagram, replace(proof, support=None)))
 

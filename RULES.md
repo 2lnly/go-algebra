@@ -1,216 +1,275 @@
 # Move rules and their proof obligations
 
-These rules are sufficient conditions, not a complete classification of Go.
-The engine derives candidate points from a graph and checks each candidate
-once as a move. It never expands an opponent reply. The separate verifier may
-recompute the same one-move result to validate a certificate.
+These are sufficient conditions for the result claimed about one target
+chain. `UNRESOLVED` means the rules could not establish a result. In particular,
+failure to prove life leaves open both life and death.
 
-`verify_certificate` checks a structural life witness. `verify_move_proof`
-checks a move's legality, rule hypotheses, and attached witnesses. These are
-ordinary Python checkers backed by the arguments below, not a formalization in
-a proof assistant. Tests check applications, invariance, and counterexamples;
-tests alone do not prove the general theorems.
+The solver derives candidate points from a board graph. It checks each proposed
+move in isolation. The strategies described below prove whole families of
+positions by induction. The program never builds a tree of possible replies.
 
-## Common setting
+## Board and objective
 
-The board is a finite square grid with orthogonal adjacency. Suicide is illegal.
-The target `T` is one entire chain, and `L(T)` is its set of liberties.
-The outside of the supplied board is a real board edge.
+The board is a finite square grid with orthogonal adjacency and real edges.
+Write `T` for the entire marked chain, `L(T)` for its empty neighbors, and
+`N(S)` for points outside a set `S` adjacent to at least one point of `S`.
+The owner of `T` is the defender.
 
-A **life certificate** consists of same-colored chains and connected regions of
-empty points and opponent stones, with at least one empty point per region:
+A move must be on an empty point. Resolve all opponent captures before
+checking suicide, which is forbidden. Reject the supplied ko point and
+positions barred by the supplied positional-superko history. A killing move
+guarantees capture of the original target. This objective ends at that
+capture, regardless of later recapture, material exchange, or score.
 
-- Each region's entire boundary consists of certified chains.
-- Every certified chain has two distinct certified regions whose every empty point
-  is a liberty of that chain.
+## Pass-life certificates
 
-The first such region to be completely filled by the opponent could not capture
-any boundary chain, since those chains retain liberties in another region.
-Filling it would therefore be suicide. No certified chain can be captured before
-two of its regions are filled. This is the structural pass-life argument.
+A region for a color is a **whole connected component** of the grid after
+removing that color's stones. It can include opposing stones. A certificate
+lists complete friendly chains and distinct regions, each containing at least
+one empty point. Every boundary chain of every listed region must be listed
+too. A region is *vital* to a chain if all its empty points are liberties of
+that chain. Each listed chain must have at least two distinct vital regions.
 
-Legal-move checking places the stone, removes all captured opponent chains, then
-rejects suicide. It also rejects the supplied ko point and any resulting board
-listed in the positional-superko history. There is no legal-move enumerator.
+Suppose the owner always passes. Consider the first listed region the
+opponent could fill completely. No listed chain could have been captured
+before then, since capture would require filling both of its vital regions.
+Every bordering chain still has a liberty in another region. The final stone
+would leave the entire connected interior filled with opposing stones,
+surrounded and without a liberty. It would capture nothing, so that move
+would be suicide. This proves pass-life even with invaders already inside.
 
-## Split an eyespace
+`certify_life` repeatedly removes chains lacking two vital regions and then
+regions whose boundaries have lost support. To protect a wall independently
+of points that the attacker intends to fill, its `exclude` argument drops
+**entire regions** intersecting those points before elimination.
+`verify_certificate` checks the supplied chains and regions directly.
 
-Let `R` be an entire connected region of empty points and opposing stones,
-bounded by friendly chains including the target `T`. An empty articulation
-vertex `v` of its graph is a point whose removal disconnects `R`.
-Tarjan's algorithm finds these points directly from graph connectivity.
+## Moves that secure pass-life
 
-Playing a friendly stone at `v` separates the complementary graph into smaller
-regions. Captured invaders become empty points of the same graph.
-This alone is **not sufficient**: the separated areas might not be secure eyes.
-The checker must find and verify a life certificate for `T` on the resulting
-board. Only then is `v` returned as a living move.
+Each rule below proposes a point. A legal move qualifies only if a verified
+certificate on the resulting board includes the chain containing the original
+target. The heuristic value of a shape never substitutes for that witness.
 
-For a three-point path `a — v — b`, the two single-point regions at `a` and `b`
-supply the witness. Straight three and bent three have the same graph. Larger
-spaces can have several valid cut points; each is checked independently.
+### Split an eyespace
 
-The new stone need not connect to `T` immediately. In a cross-five space, a
-center stone and its surrounding chain can support the same separate eye
-regions; the certificate must include both chains.
+`split-eyespace` uses empty articulation vertices of a region `R` whose
+boundary touches `T`. Removing such a vertex disconnects the region.
+Tarjan's algorithm finds the vertices by traversing the current board graph.
+Captured invaders remain vertices of the complementary graph as empty points.
 
-## Connect to life
+In a three-point path `a — v — b`, occupying `v` separates `a` and `b`.
+The same argument applies to straight three and bent three. In cross five
+the new center stone can be disconnected from the target. The two chains can
+support each other's regions if both appear in the life certificate.
 
-Let `A` be an already certified friendly chain and `T` the target. Candidate
-points come from `L(A) ∩ L(T)`. Exclude points contained in the certificate's
-supporting regions: filling one of those could destroy the life proof.
+### Extend an eye
 
-A legal move at a remaining common liberty joins `A` and `T`. The original
-supporting regions remain empty and their liberties remain available to the
-merged chain. The implementation additionally recomputes and verifies a life
-certificate containing the target after the move.
+`extend-eye` handles regions where the target almost covers the available
+space. Let `M` be the empty points of `R` that are not liberties of `T`.
+For nonempty `M`, candidate points satisfy
 
-The rule does not treat a merely promising or loosely connected neighboring
-group as alive.
+```text
+p ∈ R ∩ L(T)       and       M ⊆ N({p}).
+```
 
-## Join unproved chains and capture to live
+The new stone connects to `T` and makes each formerly uncovered empty point
+a liberty. At most three points can be missing, since one of the four
+neighbors of `p` already belongs to `T`. For example, in a three-by-three
+empty square bounded by one chain, only the center is missing. The four side
+midpoints can each reach it. Any additional empties created by capture must
+still pass the certificate check.
 
-Two friendly chains need not be individually pass-alive for their union to be
-pass-alive. The `join-chains` rule takes common liberties of the target and a
-second chain as candidates. It makes no life assumption about either one:
-the post-move certificate must prove the combined target alive. Two separate
-one-eye chains can therefore become one two-eye chain in a single move.
+### Connect and capture
 
-The `capture-to-live` rule takes the sole liberties of opposing chains that
-touch the target or have their capturing point in its liberties. After legal
-capture, it likewise requires a verified life certificate for the target.
-Neither rule accepts increased liberty counts or plausible-looking eyes as a
-substitute for this witness.
+- `connect-to-life` uses a common liberty of `T` and an already certified
+  friendly chain. The point must lie outside all supporting regions, so
+  connecting preserves the existing witness.
+- `join-chains` uses a common liberty of two friendly chains even when neither
+  has a certificate. Two one-eye chains can combine into a two-eye chain.
+- `capture-to-live` uses the sole liberty of an opposing chain touching `T`
+  or sharing its capturing point with `L(T)`. Removing the invader can
+  provide the missing support.
 
-## Capture at the last liberty
+## Immediate capture
 
-If it is the attacker's turn and `L(T) = {v}`, playing at `v` removes every
-stone of `T`, provided that move is legal. The verifier checks the actual
-resulting board, including captures before suicide, ko, and supplied history.
+For `last-liberty` the attacker plays the only point in `L(T)`. The verifier
+checks legality and that every original target stone disappears. The
+longer capture strategies below have additional requirements.
 
-The conclusion is capture of this target chain. It does not evaluate a possible
-subsequent recapture, material exchange, or the overall score.
+## Sealed chambers
 
-## Sealed-star nakade
+Let `R` be a region for the **defender's** color. The chamber rules require
+`N(R) ⊆ T` and `L(T) ⊆ R`. The chamber is bounded by the target alone, and
+the target has no outside liberties. The stones of `N(T) − R` are the
+attacking wall. Invaders inside `R` are separate from that wall.
 
-An empty eyespace has graph `K1,k` when it has one center `c`, `k` leaves,
-each leaf is adjacent to `c`, and leaves are not adjacent to one another. On
-this grid `k <= 4`. The implemented starting shapes use `2 <= k <= 4`:
+If the wall is empty, the board edges and target already seal the chamber.
+Otherwise every outside chain touching the target must survive until the
+target falls. The solver first tries an attacking pass-life certificate
+independent of the target's liberties. If that fails, the finite
+[liberty-race bound](#a-finite-liberty-race) can suffice. The same chamber
+geometry, vital point, and [repetition check](#repetition) apply either way.
 
-| Graph | Usual shape | Candidate |
+The defender cannot leave the chamber through the wall. Every local
+defensive play used in the following arguments joins `T`, so the defender's
+stones remain in place until `T` falls.
+
+### Stars and small chambers
+
+A star has a center adjacent to every leaf, with no edges between leaves.
+Every leaf must be a liberty of `T`. The center need not touch `T`.
+
+| Graph | Shape | First attacking move |
 | --- | --- | --- |
 | `K1,2` | Straight three or bent three | Middle of the path |
 | `K1,3` | T four | Branching point |
 | `K1,4` | Cross five | Center |
 
-The following guards are all required:
+`star-nakade` takes the vacant center. If the center already contains an
+attacker, `finish-nakade` takes any remaining leaf. All the invaders then
+form a single chain adjacent to every vacant leaf. Each nonfinal attacking
+extension has another leaf as a liberty. Filling the last one captures `T`.
 
-1. `R` is an entire connected empty component, with exactly this star graph.
-2. Every boundary stone of `R` belongs to the one target chain `T`.
-3. Every leaf is a liberty of `T`, and **all** liberties of `T` are in `R`.
-4. Every opponent stone touching `T` belongs to a verified pass-alive chain.
-   If there are no such stones, this condition is vacuous.
-5. It is the attacker's turn, and playing at `c` is legal.
-6. No prior forbidden positions have been supplied. Their effect on future
-   captures is beyond this static rule.
+A defender can capture the invading chain only by occupying the final leaf.
+The newly vacated space consists of the center and the leaves previously
+held by the attacker. This is a smaller star, possibly just one or two
+points, because at least the defender's last stone now belongs to `T`.
+The attacker moves first in the smaller chamber. Its size strictly decreases
+at each defensive capture.
 
-The surrounding chains cannot be captured by the defender, and there is no
-outside liberty through which the target could expand. The attacker's moves
-inside `R` do not fill the surrounding chains' supporting regions.
+`small-nakade` handles the base cases directly when every empty point touches
+`T`. One liberty gives immediate capture. In an empty adjacent pair either
+point starts the attack. If the defender takes that stone, a single liberty
+remains for the attacker to fill.
 
-**Theorem.** Under these guards, the center move allows the attacker to force
-capture of `T`.
+See Richard Hunter's [three-point nakade discussion in British Go Journal
+204](https://www.britgo.org/files/bgj/bgj204yly.pdf#page=8) for the vital
+point and the importance of the surrounding chains.
 
-**Argument by a decreasing quantity.** After occupying the center, the attacker
-can occupy any remaining leaf on each turn. These stones form one connected
-chain. A non-final leaf move has another empty leaf as a liberty. If the
-attacker occupies the final leaf, it captures `T` and is legal.
+### Square four, including an invasion in progress
 
-The defender cannot split this connected invading chain. Its only local moves
-occupy leaves, consuming its own liberties. If the defender occupies the final
-leaf instead, it captures the invading chain. The newly empty space consists
-of the center and the leaves that the attacker occupied: another star, with
-**strictly fewer points**, because at least the defender's last leaf now
-belongs to `T`. The attacker moves next and occupies the center again.
+`square-nakade` recognizes a four-cycle, a two-by-two square on this grid.
+Every vertex, including any occupied corner, must touch `T`.
 
-Repeat this argument on the smaller space. A single-point eye is captured
-directly; a two-point space is the one-leaf base case of the same argument.
-The size strictly decreases each time the defender captures, so the defender
-cannot repeat this defense indefinitely. If it does not capture, the attacker
-fills the finite remaining leaves and captures `T`. Moves elsewhere cannot
-give `T` outside liberties or remove its pass-alive surrounding chains.
+- An empty square admits any corner. The opening stone has two liberties,
+  so the defender cannot take it immediately. Extend along a vacant edge.
+- With a single existing invader, choose either corner adjacent to it.
+- With two or more existing invaders, any vacant corner completes or extends
+  a connected chain, even if the two initial stones were diagonally opposite.
 
-This supplies an induction proof for the whole shape family. The program checks
-the graph and guards; it does **not** run this strategy, unroll its induction, or
-enumerate the defender's choices at runtime. Starting without previous history,
-local boards do not repeat: stones are added during a phase, and each defensive
-capture leaves additional permanent defender stones and a smaller eyespace.
+An adjacent pair touches both other corners. Once the attacker has such a
+pair, its connected invasion reaches every remaining vacancy. The defender
+can capture it only on the final empty point. Such a capture leaves a
+connected proper subset of the cycle empty. It is a single point, an
+adjacent pair, or a three-point path. The attacker moves next, and the
+preceding induction applies.
 
-The three-point vital-point technique and the condition on surrounding stones
-are discussed in Richard Hunter's
-[British Go Journal 204 article](https://www.britgo.org/files/bgj/bgj204yly.pdf#page=8).
-The graph formulation here states the narrower conditions the code actually
-checks. It does not cover all techniques called nakade.
+### Bulky five and rabbity six
 
-## Small chambers and finishing a star
+`bulky-nakade` requires an empty region of five or six vertices. A hub `h`
+touches all other vertices except one opposite corner `d`. Two neighbors of
+`h` also touch `d`. On the square grid no two neighbors of `h` are adjacent,
+so this is a four-cycle with one or two extra leaves at the hub. All vertices
+except possibly `h` must be liberties of `T`. The conventional shapes are
+illustrated in [British Go Journal 163, diagrams 5 and
+6](https://www.britgo.org/files/bgj/bgj163.pdf#page=8).
 
-The one- and two-point base cases of the star induction are also exposed as
-`small-nakade`. The same enclosure, safe outside wall, and history guards apply.
-Every empty point must be a target liberty; a non-final invading move has a
-remaining liberty, and a final move captures the target. A defensive capture
-leaves a smaller chamber for the attacker to fill.
+Take the hub. If the defender takes `d`, every remaining point touches the
+hub. Otherwise at least one of the two common neighbors of `h` and `d`
+remains free. Taking that neighbor gives the invading chain access to
+every vacancy, including `d`. The hub initially has at least three liberties,
+so the defender cannot stop this extension by capturing it immediately.
 
-If the star center already contains an attacker stone, `finish-nakade` checks
-the same invariant on a complementary region that includes those stones.
-All remaining empty points are leaves and target liberties. Filling any such
-leaf advances the decreasing-size strategy. Occupied leaves belong to the
-same connected invading chain. No additional move sequence is evaluated.
+Fill the remaining hub neighbors before playing at `d`. If the attacker
+occupies the final liberty, `T` falls. If the defender instead takes the
+invaders, their stones occupy only the hub and some of its neighbors.
+The vacated chamber is therefore a strictly smaller star. This order of
+play is essential to the reduction.
 
-## Square-four capture
+### A finite liberty race
 
-`square-nakade` requires an entirely empty connected four-cycle, every point
-a target liberty, and the same sealed-chamber/outside-wall/history guards.
-On the square grid this is a 2×2 eyespace. Any vertex is a killing move.
+`liberty-race` applies the same capture strategy even if the attacking
+wall lacks a pass-life proof. Let `n = |R|`, counting any existing invaders.
+A phase begins with the attacker to play and ends when one side captures
+inside the chamber. In a phase of size `k` the attacker fills one point
+on each turn. There can be at most `k − 1` defender turns before the phase
+ends. A defensive capture uses at least one of those turns **inside** the
+chamber and leaves at most `k − 1` points for the next phase.
 
-The attacker starts at a corner and, on subsequent turns, extends its connected
-invading chain to an adjacent empty point. Such a non-final extension is legal:
-a connected pair in a four-cycle is adjacent to both other vertices, so any
-remaining empty point supplies a liberty. A final extension captures the target.
+Thus an upper bound `U(k)` on defender plays **outside** the chamber obeys
 
-The initial invading singleton has two liberties, so the defender cannot
-capture it on its first turn. After the next attacking extension, the invading
-chain has at least two stones and is adjacent to every remaining empty vertex.
-A defensive capture must therefore fill the last empty point of the chamber.
-It leaves a connected proper subset of the original cycle empty: one, two, or
-three points. Such a subset is a single point, a two-point path, or a three-point
-path. The attacker moves next, and the small-chamber or star theorem applies.
-Moves elsewhere cannot alter the safe enclosure. This finite graph argument is
-the rule; the program does not construct these possible continuations.
+```text
+U(1) = 0
+U(k) = max(k − 1, k − 2 + U(k − 1))
+     = 1 + (k − 1)(k − 2)/2             for k ≥ 2.
+```
 
-## Symmetry and limits
+| Chamber size | 2 | 3 | 4 | 5 | 6 |
+| --- | --- | --- | --- | --- | --- |
+| Maximum outside plays allowed by the bound | 1 | 2 | 4 | 7 | 11 |
+| Sufficient liberties per outside chain | 2 | 3 | 5 | 8 | 12 |
 
-The nine rules use adjacency, connectivity, set containment, and
-certificates. Those properties are preserved by every square-board rotation
-and reflection. Thus a valid move `v` on `P` becomes `g(v)` on `g(P)`. Ko points,
-targets, and all forbidden historical boards must receive the **same** `g`.
+The rule requires **each** wall chain to have strictly more than `U(n)`
+liberties outside `R`. A defender move can consume at most one original
+liberty of any given chain. The attacker plays only inside `R`, away from
+those liberties. Even if a liberty is shared by several wall chains,
+each chain retains at least one original liberty throughout. Equivalently,
+if some wall chain were the first to fall, the chamber argument up to that
+moment would already bound the number of outside plays below the number
+needed to capture it. A tie supplies no proof.
 
-The solver computes the stabilizer of the entire marked input. Once it verifies
-a winning move, it transforms that proof under stabilizer elements to obtain
-other winning moves in the same orbit. No move application is needed to transport
-a certificate. The standalone JSON verifier checks each transported witness
-independently, and the tests exercise all eight transformations and color swaps.
+## Shared liberties against an independent wall
 
-## Reproducible verification
+`shared-liberties` also handles targets with no sealed chamber. Let
+`L = L(T)`, with at least two points, and let `S` be the union of the
+attackers' certified chains. Require all of `N(T ∪ L)` to belong to `S`
+and every supporting region to be disjoint from `L`. The attacker can then
+extend the wall into `L` without spending its own life certificate.
 
-`solve --output result.json` includes all proof hypotheses, not just an answer.
-`verify result.json` parses that input, validates legal moves and their witnesses,
-and checks consistency between status, target, and side to play. It never calls
-the candidate generator. This verifier still shares the board primitives and
-theorem implementations with the solver; it is not an independent formal proof
-assistant or a cryptographic signature.
+Partition `L` into shared liberties `L ∩ N(S)` and the remaining inside
+points. The rule needs at least one shared point. The inside set may be
+empty, a singleton, or an adjacent pair. Two disconnected inside points
+could be separate eyes and fail this test.
 
-An open outside liberty, an unsafe surrounding chain, a non-star eyespace, a
-failed life certificate, or a repetition restriction can prevent a conclusion.
-The engine returns unresolved in these cases. It does not infer death from
-failure to prove life, claim that the center of every shape is a vital point,
-or promise that a finite rule library will solve arbitrary tsumego.
+Play at any shared point and keep taking the original shared points that
+remain free. These moves join the living wall. Every defender move in `L`
+connects to `T` and consumes a liberty. The enclosure prevents escape, and
+no wall stone can be captured. Once shared points are exhausted, at most
+two adjacent liberties remain. A surviving point next to the extended wall
+can be filled directly. Any remaining isolated eye or pair falls by the
+small-chamber argument. The initial shared play remains attached to the
+wall throughout.
+
+## Repetition
+
+Every first move must pass the ordinary ko and positional-superko checks.
+Immediate capture and pass-life proofs need no further attacking moves.
+For a longer capture strategy, `history_clear` uses the original chamber
+`R`, or the entire original liberty set `L` for `shared-liberties`.
+Every board produced by an attacking play contains an attacker stone in
+this set. If every supplied earlier board lacks such a stone there, no
+attacking play can recreate one of those boards. Any earlier invasion
+there blocks this particular argument, even when the actual position
+might still be winnable.
+
+Within a phase, each attack adds a stone. A defensive capture permanently
+adds a defender stone to the target and shrinks the chamber. The same local
+position cannot recur after an attacking move, even if the defender passes
+or plays elsewhere. Final capture removes the original target, distinguishing
+it from every preceding position in this strategy. These facts also apply to
+the shared-liberty strategy, whose opening wall extension is permanent.
+
+## Symmetry and verification
+
+Rotations and reflections preserve adjacency, connectivity and set
+containment. A valid move `v` on a position `P` transports to `g(v)` on
+`g(P)`. The target, ko point, and all historical boards receive the same
+transformation. The solver reuses proofs only for symmetries preserving
+the complete input, including the side to play.
+
+`solve --output result.json` records the input and its witnesses.
+`verify result.json` checks the embedded position, status, objective,
+and individual move claims, including transported proofs. It never calls
+`find_moves`. The verifier shares board primitives and theorem checks
+with the solver. The mathematical arguments above complement the executable
+checks and regression tests. No rule promises to list every winning move.

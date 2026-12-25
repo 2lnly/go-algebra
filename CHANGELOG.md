@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0
+
+- Prove moves in bulky five, rabbity six and invaded square shapes. Count
+  outside liberties to certify short capture races, close gaps against a
+  living wall and recognize extensions that secure a vital region.
+- Accept earlier history for forced kills when no prior board contains
+  an invader in the relevant area.
+- Assemble multi-node SGF setups before play and select a chain using
+  triangle marks. Check proofs against independently supplied puzzles.
+- Tighten proof parsing and protect input files and their hard links.
+- Expand the suite to 89 unit tests and 35 regression cases in 8 orientations.
+
 ## 0.2.0
 
 - Recognize pass-alive regions containing opposing stones, and verify their

@@ -71,7 +71,8 @@ class LifeCertificates(unittest.TestCase):
                 self.assertFalse(verify_certificate(board, corrupted))
 
     def test_mixed_boundary_is_not_a_black_eye(self):
-        board = Board.parse("XXXXX\nX.X.O\nXXXXX\n.....\n.....")
+        # The White stone connects to outside space; it is not a trapped invader.
+        board = Board.parse("XXXXX\nX.X.O\nXXXX.\n.....\n.....")
         certificate, _ = certify_life(board, "X")
         self.assertFalse(certificate.chains)
 

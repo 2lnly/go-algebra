@@ -1,0 +1,31 @@
+{
+  "description": "Authored structural regressions, not a representative tsumego strength benchmark.",
+  "cases": [
+    {"id":"two-eyes-live","file":"examples/two_eyes.txt","target":"A5","turn":"X","status":"TARGET_ALREADY_ALIVE","moves":[]},
+    {"id":"two-eyes-cannot-kill","file":"examples/two_eyes.txt","target":"A5","turn":"O","status":"TARGET_ALREADY_ALIVE","moves":[]},
+    {"id":"open-three-live","file":"examples/straight_three.txt","target":"A5","turn":"X","status":"PROVEN_LIVE_MOVE","moves":["C4"]},
+    {"id":"open-three-kill-refused","file":"examples/straight_three.txt","target":"A5","turn":"O","status":"UNRESOLVED","moves":[]},
+    {"id":"straight-three-live","file":"examples/sealed_three.txt","target":"A7","turn":"X","status":"PROVEN_LIVE_MOVE","moves":["C6"]},
+    {"id":"straight-three-kill","file":"examples/sealed_three.txt","target":"A7","turn":"O","status":"PROVEN_KILL_MOVE","moves":["C6"]},
+    {"id":"bent-three-live","file":"examples/sealed_bent_three.txt","target":"A7","turn":"X","status":"PROVEN_LIVE_MOVE","moves":["B6"]},
+    {"id":"bent-three-kill","file":"examples/sealed_bent_three.txt","target":"A7","turn":"O","status":"PROVEN_KILL_MOVE","moves":["B6"]},
+    {"id":"t-four-live","file":"examples/sealed_t_four.txt","target":"A7","turn":"X","status":"PROVEN_LIVE_MOVE","moves":["C6"]},
+    {"id":"t-four-kill","file":"examples/sealed_t_four.txt","target":"A7","turn":"O","status":"PROVEN_KILL_MOVE","moves":["C6"]},
+    {"id":"cross-five-live","file":"examples/sealed_cross_five.txt","target":"A9","turn":"X","status":"PROVEN_LIVE_MOVE","moves":["C7"]},
+    {"id":"cross-five-kill","file":"examples/sealed_cross_five.txt","target":"A9","turn":"O","status":"PROVEN_KILL_MOVE","moves":["C7"]},
+    {"id":"connect-to-life","file":"examples/connect_to_life.txt","target":"C3","turn":"X","status":"PROVEN_LIVE_MOVE","moves":["C4"]},
+    {"id":"capture-now","file":"examples/capture.txt","target":"C3","turn":"X","status":"PROVEN_KILL_MOVE","moves":["D3"]},
+    {"id":"false-eyes-kill-refused","file":"examples/false_eyes.txt","target":"C4","turn":"O","status":"UNRESOLVED","moves":[]},
+    {"id":"invaded-four-live","file":"examples/invaded_four.txt","target":"A6","turn":"X","status":"PROVEN_LIVE_MOVE","moves":["D5"]},
+    {"id":"invaded-eyes-alive","file":"examples/invaded_eyes.txt","target":"A5","turn":"X","status":"TARGET_ALREADY_ALIVE","moves":[]},
+    {"id":"join-two-eyes","file":"examples/join_eyes.txt","target":"A7","turn":"X","status":"PROVEN_LIVE_MOVE","moves":["D7","D6","D5"]},
+    {"id":"two-point-kill","file":"examples/sealed_two.txt","target":"A7","turn":"O","status":"PROVEN_KILL_MOVE","moves":["B6","C6"]},
+    {"id":"two-point-no-life-proof","file":"examples/sealed_two.txt","target":"A7","turn":"X","status":"UNRESOLVED","moves":[]},
+    {"id":"square-four-kill","file":"examples/sealed_square.txt","target":"A7","turn":"O","status":"PROVEN_KILL_MOVE","moves":["B6","C6","B5","C5"]},
+    {"id":"square-four-no-life-proof","file":"examples/sealed_square.txt","target":"A7","turn":"X","status":"UNRESOLVED","moves":[]},
+    {"id":"continue-nakade","file":"examples/finish_nakade.txt","target":"A7","turn":"O","status":"PROVEN_KILL_MOVE","moves":["B6","D6"]},
+    {"id":"invaded-three-no-life-proof","file":"examples/finish_nakade.txt","target":"A7","turn":"X","status":"UNRESOLVED","moves":[]},
+    {"id":"ko-prohibits-live","file":"examples/sealed_three.txt","target":"A7","turn":"X","ko":"C6","status":"UNRESOLVED","moves":[]},
+    {"id":"symmetric-square-proof-transport","file":"examples/symmetric_square.txt","target":"A4","turn":"O","status":"PROVEN_KILL_MOVE","moves":["B3","C3","B2","C2"]}
+  ]
+}

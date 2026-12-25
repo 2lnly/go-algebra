@@ -17,10 +17,11 @@ The board is a finite square grid with orthogonal adjacency. Suicide is illegal.
 The target `T` is one entire chain, and `L(T)` is its set of liberties.
 The outside of the supplied board is a real board edge.
 
-A **life certificate** consists of same-colored chains and empty regions:
+A **life certificate** consists of same-colored chains and connected regions of
+empty points and opponent stones, with at least one empty point per region:
 
 - Each region's entire boundary consists of certified chains.
-- Every certified chain has two distinct certified regions whose every point
+- Every certified chain has two distinct certified regions whose every empty point
   is a liberty of that chain.
 
 The first such region to be completely filled by the opponent could not capture
@@ -34,11 +35,13 @@ listed in the positional-superko history. There is no legal-move enumerator.
 
 ## Split an eyespace
 
-Let `R` be an entire connected empty region bounded only by the target `T`.
-An articulation vertex `v` of its graph is a point whose removal disconnects `R`.
+Let `R` be an entire connected region of empty points and opposing stones,
+bounded by friendly chains including the target `T`. An empty articulation
+vertex `v` of its graph is a point whose removal disconnects `R`.
 Tarjan's algorithm finds these points directly from graph connectivity.
 
-Playing a friendly stone at `v` separates the empty space into smaller regions.
+Playing a friendly stone at `v` separates the complementary graph into smaller
+regions. Captured invaders become empty points of the same graph.
 This alone is **not sufficient**: the separated areas might not be secure eyes.
 The checker must find and verify a life certificate for `T` on the resulting
 board. Only then is `v` returned as a living move.
@@ -64,6 +67,20 @@ certificate containing the target after the move.
 
 The rule does not treat a merely promising or loosely connected neighboring
 group as alive.
+
+## Join unproved chains and capture to live
+
+Two friendly chains need not be individually pass-alive for their union to be
+pass-alive. The `join-chains` rule takes common liberties of the target and a
+second chain as candidates. It makes no life assumption about either one:
+the post-move certificate must prove the combined target alive. Two separate
+one-eye chains can therefore become one two-eye chain in a single move.
+
+The `capture-to-live` rule takes the sole liberties of opposing chains that
+touch the target or have their capturing point in its liberties. After legal
+capture, it likewise requires a verified life certificate for the target.
+Neither rule accepts increased liberty counts or plausible-looking eyes as a
+substitute for this witness.
 
 ## Capture at the last liberty
 
@@ -135,12 +152,62 @@ are discussed in Richard Hunter's
 The graph formulation here states the narrower conditions the code actually
 checks. It does not cover all techniques called nakade.
 
+## Small chambers and finishing a star
+
+The one- and two-point base cases of the star induction are also exposed as
+`small-nakade`. The same enclosure, safe outside wall, and history guards apply.
+Every empty point must be a target liberty; a non-final invading move has a
+remaining liberty, and a final move captures the target. A defensive capture
+leaves a smaller chamber for the attacker to fill.
+
+If the star center already contains an attacker stone, `finish-nakade` checks
+the same invariant on a complementary region that includes those stones.
+All remaining empty points are leaves and target liberties. Filling any such
+leaf advances the decreasing-size strategy. Occupied leaves belong to the
+same connected invading chain. No additional move sequence is evaluated.
+
+## Square-four capture
+
+`square-nakade` requires an entirely empty connected four-cycle, every point
+a target liberty, and the same sealed-chamber/outside-wall/history guards.
+On the square grid this is a 2×2 eyespace. Any vertex is a killing move.
+
+The attacker starts at a corner and, on subsequent turns, extends its connected
+invading chain to an adjacent empty point. Such a non-final extension is legal:
+a connected pair in a four-cycle is adjacent to both other vertices, so any
+remaining empty point supplies a liberty. A final extension captures the target.
+
+The initial invading singleton has two liberties, so the defender cannot
+capture it on its first turn. After the next attacking extension, the invading
+chain has at least two stones and is adjacent to every remaining empty vertex.
+A defensive capture must therefore fill the last empty point of the chamber.
+It leaves a connected proper subset of the original cycle empty: one, two, or
+three points. Such a subset is a single point, a two-point path, or a three-point
+path. The attacker moves next, and the small-chamber or star theorem applies.
+Moves elsewhere cannot alter the safe enclosure. This finite graph argument is
+the rule; the program does not construct these possible continuations.
+
 ## Symmetry and limits
 
-The four rule families use adjacency, connectivity, set containment, and
+The nine rules use adjacency, connectivity, set containment, and
 certificates. Those properties are preserved by every square-board rotation
 and reflection. Thus a valid move `v` on `P` becomes `g(v)` on `g(P)`. Ko points,
 targets, and all forbidden historical boards must receive the **same** `g`.
+
+The solver computes the stabilizer of the entire marked input. Once it verifies
+a winning move, it transforms that proof under stabilizer elements to obtain
+other winning moves in the same orbit. No move application is needed to transport
+a certificate. The standalone JSON verifier checks each transported witness
+independently, and the tests exercise all eight transformations and color swaps.
+
+## Reproducible verification
+
+`solve --output result.json` includes all proof hypotheses, not just an answer.
+`verify result.json` parses that input, validates legal moves and their witnesses,
+and checks consistency between status, target, and side to play. It never calls
+the candidate generator. This verifier still shares the board primitives and
+theorem implementations with the solver; it is not an independent formal proof
+assistant or a cryptographic signature.
 
 An open outside liberty, an unsafe surrounding chain, a non-star eyespace, a
 failed life certificate, or a repetition restriction can prevent a conclusion.

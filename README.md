@@ -1,5 +1,7 @@
 # Go Algebra Lab
 
+Version 0.2.0 — structural rules, SGF puzzles, and verifiable results.
+
 A mathematical Go life/death rule engine with **no move-sequence search,
 neural networks, training data, or learned evaluations**.
 Python 3.10+; no third-party packages.
@@ -19,14 +21,21 @@ python3 go_algebra.py solve examples/sealed_three.txt --target A7 --turn black
 python3 go_algebra.py solve examples/sealed_three.txt --target A7 --turn white
 python3 go_algebra.py solve examples/connect_to_life.txt --target C3
 python3 go_algebra.py solve examples/capture.txt --target C3 --json
+python3 go_algebra.py solve examples/sealed_three.sgf --target A7 --output proof.json --sgf-out result.sgf
+python3 go_algebra.py verify proof.json
 python3 go_algebra.py analyze examples/two_eyes.txt --target A5
 python3 go_algebra.py symmetries examples/straight_three.txt
 python3 go_algebra.py analyze examples/two_eyes.txt --json
 python3 -m unittest -v
+python3 benchmark.py --symmetries
 ```
 
-GitHub Actions runs the test suite on Python 3.10 and 3.13 for pushes and pull
-requests. The project uses only Python's standard library.
+GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
+and 3.13 for pushes and pull requests. The project uses only Python's standard
+library. The 26 authored regression cases cover 208 checks under all eight
+symmetries; this is a regression corpus, not a representative measure of
+general tsumego strength. The first version matched 19 of these 26 expectations;
+this version matches all 26, including the original refusal cases.
 
 Input is a square text board: `X` is Black, `O` is White, `.` is empty.
 Coordinates start at A1 at the bottom left; column I is skipped.
@@ -47,10 +56,15 @@ rejects zero-liberty chains but does not reconstruct a legal move history.
 
 | Rule | Candidate comes from | What must be verified |
 | --- | --- | --- |
-| Split an eyespace | Articulation vertices of its empty-point graph | The resulting target has a structural life certificate. |
+| Split an eyespace | Empty articulation vertices of a color-enclosed graph, including invaders | The resulting target has a structural life certificate. |
 | Connect to life | Shared liberties with a proved-alive friendly chain | The move preserves support and the joined target is certified alive. |
+| Join chains | Shared liberties of two friendly chains, even if neither is proved alive | Their combined support supplies a life certificate after joining. |
+| Capture to live | Last liberties of nearby opposing chains in atari | The capture gives the target a life certificate. |
 | Capture at the last liberty | The target's sole liberty | The move is legal and actually removes the target. |
 | Star nakade | The center of an eyespace graph `K1,k`, with 2–4 leaves | The space is sealed, the target has no outside liberties, and all neighboring opponent chains are certified alive. |
+| Small-eye capture | Points in a sealed one- or two-point chamber | The decreasing-size capture theorem applies. |
+| Square-four capture | Corners of a sealed four-cycle | The square-four theorem applies with a safe outside wall. |
+| Continue nakade | Empty leaves around an existing invading center | The star capture invariant still holds. |
 
 The star family includes straight three, bent three, T four, and cross five.
 It is a graph rule, not a learned pattern table. Its proof also handles a
@@ -63,6 +77,48 @@ legality and any resulting life certificate. Multiple candidates can be checked.
 It does not generate opponent replies, recursively apply moves, run minimax, or
 enumerate all legal moves. A graph traversal visits intersections on one board;
 it is not a traversal of possible games.
+
+When the whole marked position has symmetries, the engine checks one winning
+move per orbit and transports its certificate to equivalent moves. For example,
+`examples/symmetric_square.txt` has four killing moves but needs just one
+candidate check. The JSON field `symmetry_moves_reused` records this reuse.
+
+## SGF and proof files
+
+ASCII input remains supported. UTF-8 SGF FF[4] input accepts square boards of
+size 2–25, root setup (`AB`, `AW`, `AE`), compressed point ranges, `PL`, handicap
+turn defaults, captures, passes, and selected recorded variations.
+
+The default loads **only the root node**. Recorded solution moves are not used
+to solve the puzzle. To inspect a game position already recorded in an SGF:
+
+```bash
+python3 go_algebra.py analyze game.sgf --node last
+python3 go_algebra.py solve game.sgf --node 20 --variation 1,0 --target D4
+```
+
+Node indices count along the selected line, starting at zero. Variation indices
+select children at forks, also starting at zero. Without an explicit child,
+the first is selected and reported. Replaying supplied moves loads a position;
+it does not search future play. `--turn` overrides the imported side to play.
+Imported ko and past boards are retained. Illegal moves, non-root board edits,
+conflicting setup, rectangular boards, and illegal-move `KO` overrides are
+rejected. `RU` labels are reported but do not change this engine's fixed rules;
+`VW` never crops the board. Other annotations do not influence solving.
+
+`solve --output proof.json` writes the exact input position, repetition context,
+rule identifiers, and witnesses. `verify proof.json` checks the submitted
+certificates without calling the solver or reselecting moves. It rejects altered
+moves, invalid certificates, and inconsistent objectives. An unresolved bundle
+contains **zero proved claims**. A valid bundle proves its own embedded input;
+it does not authenticate who produced the file. Human explanations and timing
+fields are descriptive metadata, not additional mathematical claims.
+
+`--sgf-out result.sgf` writes a standalone puzzle with target marks and one-move
+recommendation variations. This is not a lossless edit of the original SGF.
+It refuses snapshots with ko or repetition history because ordinary setup SGF
+would lose that context; use the JSON bundle for those positions. Output paths
+must differ from the input and from one another.
 
 ## Results and repetition rules
 
@@ -79,7 +135,7 @@ options provide full-board positions forbidden under **positional superko**.
 The board size must match. Situational-superko rules are not implemented.
 
 Living moves and immediate captures check their resulting boards against this
-history. **Star-kill claims are disabled whenever prior forbidden positions are
+history. **Non-immediate kill claims are disabled whenever prior forbidden positions are
 supplied:** a historical restriction could forbid a later capturing move even
 when today's move is legal. The program does not search to resolve that issue.
 Supplied ko points and historical boards transform with the current diagram.
@@ -107,7 +163,8 @@ number of distinct orientations × size of stabilizer = 8
 ```
 
 A proved statement about one orientation can be transported to the others.
-This avoids storing eight copies of the same geometric fact. It does **not**
+The solver now uses the stabilizer of the full marked position to reuse move
+proofs, including its ko and history constraints. Symmetry does **not**
 tell us whether that fact is true in the first place. The orbit has at most eight
 members; symmetry alone does not remove the general difficulty of Go.
 
@@ -119,18 +176,19 @@ current fixed rules and full-board boundaries are part of the program's contract
 ### 2. Graph theory: a structural proof of life
 
 Stone chains are connected components of the board graph. Liberties are adjacent
-empty points. An empty region is *vital* to a chain here when **every point in
-that region is a liberty of that chain**.
+empty points. A color-enclosed region may contain empty points and opposing
+stones. It is *vital* to a chain when **every empty point in that region is a
+liberty of that chain**.
 
-The analyzer starts with all chains of one color and entirely empty regions
+The analyzer starts with all chains of one color and complementary regions
 bounded only by that color. It repeatedly removes chains with fewer than two
 vital regions, and regions whose boundary includes a removed chain. When this
 stops, every surviving chain has two vital regions with surviving support.
 
-This is a conservative, empty-region version of
+This implements the color-enclosed region elimination of
 [Benson's structural life method](https://webdocs.cs.ualberta.ca/~games/go/seminar/2002/020717/benson.pdf).
-Opponent-containing eyespaces are excluded, so some pass-alive positions are
-missed. The method assumes suicide is prohibited. A confirmed group is
+Opponent-containing eyespaces are included; occupied points are not counted as
+liberties. The method assumes suicide is prohibited. A confirmed group is
 **pass-alive**: its owner can keep passing and it still cannot be captured.
 It is not a claim that arbitrary self-destructive moves preserve its life.
 
@@ -161,6 +219,12 @@ not game turns. The move rules use these witnesses to certify their conclusions.
 | `sealed_cross_five.txt` | C7 lives or kills | A four-leaf star; a living center stone can initially be disconnected. |
 | `connect_to_life.txt` | Black C4 saves C3 | Joining a separate pass-alive chain saves the target. |
 | `capture.txt` | Black D3 captures White C3 | The target's sole liberty gives an immediate capture. |
+| `invaded_four.txt` | Black D5 lives | Separates a secure region containing an invader from a second eye. |
+| `invaded_eyes.txt` | Black already alive | A trapped opposing stone does not invalidate the structural life proof. |
+| `join_eyes.txt` | Black D7, D6, or D5 lives | Two initially unproved chains combine their eyes. |
+| `sealed_two.txt` | White B6 or C6 kills | A fully sealed two-point chamber. |
+| `sealed_square.txt` | Four White killing moves | The four-cycle capture theorem. |
+| `finish_nakade.txt` | White B6 or D6 continues the kill | Preserves the existing invading center. |
 
 These are synthetic full-board structural examples, not an imported tsumego
 collection. The straight-three example has outside space and is not presented
@@ -208,6 +272,7 @@ part of classical AI. It is deliberately not implemented in this version.
 - David B. Benson, [Life in the Game of Go](https://webdocs.cs.ualberta.ca/~games/go/seminar/2002/020717/benson.pdf), 1976: structural life theorem and algorithm.
 - [Benson's algorithm overview](https://en.wikipedia.org/wiki/Benson%27s_algorithm_(Go)): chain/region elimination and the distinction between unconditional and ordinary tactical life.
 - Richard Hunter, [British Go Journal 204, three-point nakade](https://www.britgo.org/files/bgj/bgj204yly.pdf#page=8): the vital point and the need for safe surrounding stones.
+- [SGF FF[4] specification](https://www.red-bean.com/sgf/sgf4.html), [properties](https://www.red-bean.com/sgf/properties.html), and [Go conventions](https://www.red-bean.com/sgf/go.html): input syntax and setup/move semantics. This solver implements the supported subset described above, not a general SGF editor.
 - Martin Müller's [Computer Go bibliography](https://webdocs.cs.ualberta.ca/~mmueller/cgo/survey/references.html): reference 47 identifies Landman's eyespace chapter; references 55–57 cover local-game decomposition.
 
 No claim of novel group theory, complete tsumego coverage, or a general

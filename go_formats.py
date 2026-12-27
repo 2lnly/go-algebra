@@ -232,6 +232,18 @@ def verify_plans(diagram: Diagram, values: object) -> None:
         raise ValueError("The defensive plans do not cover every first attack.")
 
 
+def verify_rectangle_defense(diagram: Diagram, value: object) -> None:
+    from go_first_attack import sectors, verify_reserve
+
+    if not isinstance(value, dict) or set(value) != {"frame", "sectors"}:
+        raise ValueError("A rectangle defense needs a frame and its four sectors.")
+    frame = frame_from_json(diagram.board, value["frame"])
+    if not verify_reserve(diagram, frame):
+        raise ValueError("The rectangle cannot guarantee life against the first attack.")
+    if value["sectors"] != sectors(diagram, frame):
+        raise ValueError("The defensive sectors do not match the rectangle frame.")
+
+
 def verify_bundle(bundle: object, expected: Diagram | None = None) -> dict:
     """Check the submitted claims, optionally bound to an independent puzzle.
 
@@ -259,22 +271,25 @@ def verify_bundle(bundle: object, expected: Diagram | None = None) -> dict:
     if status != "TARGET_ALREADY_ALIVE" and bundle.get("life_certificate_now") is not None:
         raise ValueError("Only an already-alive claim can include a current life certificate.")
     capture = bundle.get("capture_certificate")
+    defenses = {"reply_certificate", "defense_plans", "rectangle_defense"}.intersection(bundle)
     if status == "FORCED_LIFE":
-        from go_safe_reply import verify_replies
-
         if moves or goal != "kill" or capture is not None:
             raise ValueError("Forced life requires the attacker to play and no winning attack.")
-        if ("reply_certificate" in bundle) == ("defense_plans" in bundle):
+        if len(defenses) != 1:
             raise ValueError("Forced life needs exactly one type of defense certificate.")
-        if "defense_plans" in bundle:
+        if "rectangle_defense" in defenses:
+            verify_rectangle_defense(diagram, bundle["rectangle_defense"])
+        elif "defense_plans" in defenses:
             verify_plans(diagram, bundle["defense_plans"])
         else:
+            from go_safe_reply import verify_replies
+
             table = assignments_from_json(board, bundle.get("reply_certificate"))
             if not verify_replies(diagram, table):
                 raise ValueError("The forced life responses failed verification.")
         return {"valid": True, "claims_verified": 1, "message": "Verified life with a response after the attack."}
-    if "reply_certificate" in bundle or "defense_plans" in bundle:
-        raise ValueError("Only forced life can include a defensive response table.")
+    if defenses:
+        raise ValueError("Only forced life can include a defense certificate.")
     if status == "FORCED_CAPTURE":
         required = {"rule", "area", "support"}
         if (isinstance(capture, dict) and isinstance(capture.get("rule"), str)
@@ -320,7 +335,7 @@ def verify_bundle(bundle: object, expected: Diagram | None = None) -> dict:
             allowed.add("anchors")
         if rule == "strip-life":
             allowed.add("strips")
-        if rule == "rectangle-life":
+        if rule in {"rectangle-life", "rectangle-response"}:
             allowed.add("frame")
         if set(value) - allowed:
             raise ValueError("Unknown field in move proof.")
@@ -336,7 +351,7 @@ def verify_bundle(bundle: object, expected: Diagram | None = None) -> dict:
             finishes=assignments_from_json(board, value.get("finishes")) if rule == "three-gates" else (),
             anchors=anchors_from_json(board, value.get("anchors")) if rule == "four-gates" else (),
             strips=strips_from_json(board, value.get("strips")) if rule == "strip-life" else (),
-            frame=frame_from_json(board, value.get("frame")) if rule == "rectangle-life" else None)
+            frame=frame_from_json(board, value.get("frame")) if "frame" in allowed else None)
         _validate_witness_fields(diagram, proof)
         if not verify_move_proof(diagram, proof):
             raise ValueError(f"Move {board.coord(point)} failed certificate verification.")
@@ -624,6 +639,17 @@ def load_position(path: Path, node: int | str = 0, variation: tuple[int, ...] = 
     return LoadedPosition(Diagram(Board.parse(source)))
 
 
+def rectangle_instructions(defense: dict) -> list[str]:
+    """Give one reply per sector, plus a default when the outer band stays clear."""
+    sectors = defense["sectors"]
+    lines = [
+        f"If the attack is in the rectangle from {s['from']} to {s['to']}, respond at {s['response']}."
+        for s in sectors
+    ]
+    lines.append(f"After a pass or a play elsewhere, respond at {sectors[0]['response']}.")
+    return lines
+
+
 def export_sgf(diagram: Diagram, report: dict) -> str:
     """Export a standalone puzzle, with one-move recommendation variations."""
     if diagram.forbidden or diagram.ko is not None:
@@ -653,6 +679,11 @@ def export_sgf(diagram: Diagram, report: dict) -> str:
         message += " " + DEFENSE_GUIDE
         for plan in report["defense_plans"]:
             message += " " + " ".join(plan_instructions(plan))
+    if report.get("rectangle_defense"):
+        defense = report["rectangle_defense"]
+        properties += "SQ" + "".join(f"[{coord(board.point(s['response']))}]" for s in defense["sectors"])
+        message += " Squares mark the defensive replies. " + " ".join(rectangle_instructions(defense))
+        message += " See FIRST_ATTACK.md."
     if report.get("reply_certificate"):
         table = report["reply_certificate"]
         properties += "SQ" + "".join(f"[{coord(board.point(p))}]" for p in table)
@@ -680,7 +711,8 @@ def export_sgf(diagram: Diagram, report: dict) -> str:
             comment += f" {name} · edge {' '.join(strip['edge'])} · backing {' '.join(strip['backing'])}."
         if move.get("frame"):
             origin, end, across = move["frame"]
-            comment += f" Rectangle from {origin} toward {end}, across to {across}. See RECTANGLES.md."
+            guide = "FIRST_ATTACK.md" if move["rule"] == "rectangle-response" else "RECTANGLES.md"
+            comment += f" Rectangle from {origin} toward {end}, across to {across}. See {guide}."
             marks = "SQ" + "".join(f"[{coord(board.point(p))}]" for p in move["frame"])
         variants.append(f"(;{color}[{point}]{marks}C[{escape(comment)}])")
     return "(;" + properties + "".join(variants) + ")\n"

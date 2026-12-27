@@ -16,7 +16,7 @@ from pathlib import Path
 from go_strip import Plan as StripPlan
 from go_rectangle import Frame
 
-VERSION = "0.25.0"
+VERSION = "0.26.0"
 MIAI_RULES = frozenset({"miai-connect", "miai-split", "miai-separator"})
 PAIR_RULES = frozenset({"pair-wall", "pair-pocket", "pair-race"})
 PAIRED_RULES = frozenset({"paired-wall", "paired-pocket", "paired-race"})
@@ -26,6 +26,7 @@ STRATEGY_STATUS = {
     "four-gates": "PROVEN_FOUR_GATE_MOVE",
     "strip-life": "PROVEN_STRIP_MOVE",
     "rectangle-life": "PROVEN_RECTANGLE_MOVE",
+    "rectangle-response": "PROVEN_RECTANGLE_MOVE",
 }
 
 
@@ -431,6 +432,7 @@ class Recommendation:
     capture: CaptureProof | None = None
     replies: Assignments = ()
     defenses: tuple[MoveProof, ...] = ()
+    reserve: Frame | None = None
 
 
 def transform_certificate(source: Certificate | None, size: int, symmetry: int) -> Certificate | None:
@@ -670,9 +672,15 @@ def verify_move_proof(diagram: Diagram, proof: MoveProof) -> bool:
             return False
         if proof.strips and proof.rule != "strip-life":
             return False
-        if proof.frame is not None and proof.rule != "rectangle-life":
+        if proof.frame is not None and proof.rule not in {"rectangle-life", "rectangle-response"}:
             return False
         after = play_once(diagram, proof.move)
+        if proof.rule == "rectangle-response":
+            from go_first_attack import verify_response
+
+            return (proof.goal == "live" and proof.life is None and proof.support is None
+                    and not proof.eyespace and proof.frame is not None
+                    and verify_response(diagram, proof.move, proof.frame))
         if proof.rule == "rectangle-life":
             from go_rectangle import verify_rectangle
 
@@ -901,6 +909,12 @@ def find_moves(diagram: Diagram) -> Recommendation:
     friendly, _ = certify_life(board, target.color)
     if target.stones in friendly.chains:
         return Recommendation("TARGET_ALREADY_ALIVE", goal, ())
+    if goal == "kill":
+        from go_first_attack import reserve
+
+        frame = reserve(diagram)
+        if frame is not None:
+            return Recommendation("FORCED_LIFE", goal, (), reserve=frame)
     if goal == "live":
         loss = forced_capture(diagram, target)
         if loss is not None:
@@ -1046,6 +1060,14 @@ def find_moves(diagram: Diagram) -> Recommendation:
                 for p, frame in sorted(rectangle_plans(diagram).items())
             ]
             result = try_fallback(diagram, result, rectangles)
+        if not result.moves:
+            from go_first_attack import responses
+
+            answers = [
+                MoveProof("rectangle-response", p, goal, frame=frame)
+                for p, frame in sorted(responses(diagram).items())
+            ]
+            result = try_fallback(diagram, result, answers)
     return result
 
 
@@ -1114,6 +1136,7 @@ def check_candidates(diagram: Diagram, goal: str, candidates: list[MoveProof]) -
 
 RULE_REASONS = {
     "rectangle-life": "Force an eye along one side. If it spans at least five points, divide it. Otherwise use the remaining walls to make a second eye.",
+    "rectangle-response": "Start away from the intruder. Split a first eye of at least five points. For a shorter eye, use a clear strip or wrap the backing around the obstructed corner.",
     "private-eye": "One invading chain has a private eye and touches every escape point. Keep the eye intact and fill the target's liberties. The target cannot take the invaders first.",
     "strip-life": "Start on the backing row. At each next column, close the eye at the edge if free. If blocked, extend on the backing row. Reaching its last point closes the eye automatically.",
     "pair-pocket": "If the defender plays in an untouched pair, take the other end. Otherwise take a point in any fresh pair. Sweep from the living wall.",
@@ -1165,7 +1188,7 @@ def private_eye_details(diagram: Diagram, area: frozenset[int], move: int | None
 
 def explain_move(diagram: Diagram, proof: MoveProof) -> str:
     explanation = RULE_REASONS[proof.rule]
-    if proof.rule == "rectangle-life":
+    if proof.rule in {"rectangle-life", "rectangle-response"}:
         from go_rectangle import ends_at_edge, required_points, rows
 
         grid = rows(diagram.board, proof.frame)
@@ -1175,7 +1198,7 @@ def explain_move(diagram: Diagram, proof: MoveProof) -> str:
             explanation = ("If you reach the edge, both columns are eyes. Otherwise try to close "
                            "the opposite column at the same level. If blocked, secure one of each "
                            "remaining pair of side points down to the board edge.")
-        if count < len(grid) * len(grid[0]):
+        if proof.rule == "rectangle-life" and count < len(grid) * len(grid[0]):
             explanation += f" Only the {count} points in the outer two layers have to start empty."
         return (f"Work from {coord(grid[0][0])} toward {coord(grid[-1][0])}. "
                 f"Close at {coord(grid[1][0])} if free. If blocked, take {coord(grid[1][1])} "
@@ -1265,6 +1288,11 @@ def move_report(diagram: Diagram, recommendation: Recommendation | None = None) 
         return {"response": board.coord(proof.move), "blocked_by": coordinates(failures(proof)),
                 **gate_options(proof)}
 
+    def rectangle_defense(frame: Frame) -> dict:
+        from go_first_attack import sectors
+
+        return {"frame": [board.coord(p) for p in frame], "sectors": sectors(diagram, frame)}
+
     capture = recommendation.capture
     capture_reason = CAPTURE_REASONS[capture.rule] if capture else None
     if capture and capture.rule in {"paired-pocket", "paired-race"}:
@@ -1287,6 +1315,8 @@ def move_report(diagram: Diagram, recommendation: Recommendation | None = None) 
            if recommendation.replies else {}),
         **({"defense_plans": [defensive_plan(plan) for plan in recommendation.defenses]}
            if recommendation.defenses else {}),
+        **({"rectangle_defense": rectangle_defense(recommendation.reserve)}
+           if recommendation.reserve else {}),
         "capture_certificate": {
             "rule": capture.rule, "area": coordinates(capture.area),
             "support": certificate_json(capture.support),
@@ -1360,6 +1390,12 @@ def print_moves(diagram: Diagram, report: dict | None = None) -> None:
         for point, finishes in report["reply_certificate"].items():
             extra = " then finish at " + " or ".join(finishes) if finishes else " to secure two eyes"
             print(f"    Respond at {point}{extra}.")
+    if report.get("rectangle_defense"):
+        from go_formats import rectangle_instructions
+
+        print("  No forced kill. Match the attack to a rectangle between the indicated corners.")
+        for line in rectangle_instructions(report["rectangle_defense"]):
+            print("    " + line)
     if report.get("defense_plans"):
         print("  No forced kill. " + DEFENSE_GUIDE)
         for plan in report["defense_plans"]:
@@ -1380,7 +1416,8 @@ def print_moves(diagram: Diagram, report: dict | None = None) -> None:
             print(f"    {label} · edge {' '.join(strip['edge'])} · backing {' '.join(strip['backing'])}")
         if proof.get("frame"):
             origin, end, across = proof["frame"]
-            print(f"    Rectangle from {origin} toward {end}, across to {across}. See RECTANGLES.md.")
+            doc = "FIRST_ATTACK.md" if proof["rule"] == "rectangle-response" else "RECTANGLES.md"
+            print(f"    Rectangle from {origin} toward {end}, across to {across}. See {doc}.")
         if proof["rule"] in MIAI_RULES:
             print("    Response points · " + ", ".join(proof["eyespace"]))
     for reason in report["rejected_candidates"]:

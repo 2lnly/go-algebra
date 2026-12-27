@@ -7,7 +7,7 @@ from pathlib import Path
 
 import go_algebra as engine
 from go_algebra import Board, Certificate, Diagram, MoveProof, Recommendation
-from go_formats import load_position, verify_bundle
+from go_formats import load_position, rectangle_instructions, verify_bundle
 
 
 _SWAP = str.maketrans("XO", "OX")
@@ -45,16 +45,17 @@ def _transport(result: Recommendation, size: int, symmetry: int, swap: bool) -> 
     moves = tuple(sorted(map(move, result.moves), key=lambda proof: proof.move))
     note = ("The equivalent puzzle also remained unresolved." if result.status == "UNRESOLVED"
             else "Reused a proof from an equivalent puzzle and checked it on this board.")
+    mapping = engine.permutation(size, symmetry)
     capture = result.capture
     if capture:
-        mapping = engine.permutation(size, symmetry)
         capture = replace(capture, area=frozenset(mapping[p] for p in capture.area),
                           pairs=engine.transform_assignments(capture.pairs, mapping),
                           support=certificate(engine.transform_certificate(capture.support, size, symmetry)))
-    responses = engine.transform_assignments(result.replies, engine.permutation(size, symmetry))
+    responses = engine.transform_assignments(result.replies, mapping)
     plans = tuple(sorted(map(move, result.defenses), key=lambda proof: proof.move))
+    reserve = tuple(mapping[p] for p in result.reserve) if result.reserve else None
     return Recommendation(result.status, result.goal, moves, notes=(note,), capture=capture,
-                          replies=responses, defenses=plans)
+                          replies=responses, defenses=plans, reserve=reserve)
 
 
 def puzzle_files(directory: Path) -> list[Path]:
@@ -178,6 +179,9 @@ def print_batch(batch: dict) -> None:
             labels.append(label)
         source = f"  [from {item['reused_from']}]" if "reused_from" in item else ""
         print(f"{item['file']}  {report['to_play']}  {report['status']}  {', '.join(labels)}{source}".rstrip())
+        if report.get("rectangle_defense"):
+            for line in rectangle_instructions(report["rectangle_defense"]):
+                print("  " + line)
         for warning in report["input_warnings"]:
             print(f"  {warning}")
     totals = batch["summary"]

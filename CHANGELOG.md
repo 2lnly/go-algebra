@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.26.0
+
+- Prove that one arbitrary attack cannot kill the surrounding chain
+  in a clear rectangle of at least 6×6. Only two outer layers and
+  four extra connection points need to start empty.
+- Show a safe response for each of four zones in the editor, CLI and
+  SGF. Recompute every zone and its orientation during verification.
+- Find two reflected openings when the puzzle already contains an
+  intruder on the outer layers. Check the geometry for all 324 sizes
+  from 6×6 to 23×23 and all 36 single-intruder setups on 6×6.
+
 ## 0.25.0
 
 - Extend the three-wide rectangle rule to chambers ending at the

@@ -100,7 +100,7 @@ def preview(diagram: Diagram, proof: dict) -> dict:
             if empty and empty <= liberties:
                 eyes.append([after.coord(point) for point in sorted(empty)])
     result = {"rows": after.rows(), "eyes": eyes, "captured": captured}
-    if proof["rule"] == "rectangle-life":
+    if proof["rule"] in {"rectangle-life", "rectangle-response"}:
         from go_rectangle import ends_at_edge, required_points, rows
 
         frame = tuple(board.point(p) for p in proof["frame"])
@@ -108,6 +108,8 @@ def preview(diagram: Diagram, proof: dict) -> dict:
         result["rectangle"] = [[board.coord(p) for p in row] for row in grid]
         result["required"] = [board.coord(p) for p in sorted(required_points(grid))]
         result["board_edge"] = ends_at_edge(board, grid)
+        if proof["rule"] == "rectangle-response":
+            result["intruder"] = next(p for p in result["required"] if board.cells[board.point(p)] != ".")
     if proof["rule"] == "private-eye":
         from go_enclosure import reachable
 

@@ -85,7 +85,13 @@ select { max-width: 100%; padding: 6px; background: none; font: bold 25px Georgi
 #show-ring { width: 16px; height: 16px; margin: 0; accent-color: var(--green) }
 .mark.ring-point { width: 27%; height: 27%; border-radius: 50%; background: #126453; border: 1px solid #f2fff7 }
 #rectangle-map p, #rectangle-map a { font-size: 13px; line-height: 1.55; margin-bottom: 8px }
-#plan-map { border-radius: 12px; padding: 14px; margin-top: 15px; background: #f0f3ed }
+#plan-map, #sector-map { border-radius: 12px; padding: 14px; margin-top: 15px; background: #f0f3ed }
+#sectors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin-bottom: 10px }
+#sectors button { justify-content: space-between; padding: 8px; font-size: 13px; gap: 3px }
+#sectors button:last-child { grid-column: 1 / -1 }
+#sector-map p, #sector-map a { font-size: 13px; line-height: 1.55; margin-bottom: 8px }
+#sector-map a { color: var(--green); text-underline-offset: 3px }
+.mark.zone { width: 38%; height: 38%; background: #a74324; border: 1px solid #ffecea; border-radius: 50% }
 #plan-map label, #plan-map p { font-size: 13px }
 #plan-map select { padding: 7px; font: inherit; font-size: 14px; margin: 5px 0 8px 6px; width: auto; max-width: 100% }
 #plans { width: fit-content; flex-wrap: wrap; margin-bottom: 8px }

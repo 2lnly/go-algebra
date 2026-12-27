@@ -1,6 +1,6 @@
 # Go Algebra Lab
 
-Version 0.25.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.26.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 Find a move to live or kill in Go using geometry, graph theory and
 symmetry. The solver checks each proposed opening on its own.
@@ -44,6 +44,8 @@ Mark B3 as a forbidden ko point and just two symmetries remain. Use
 
 | Try this puzzle | What to look for |
 | --- | --- |
+| [Safe square](examples/safe_square.txt) | White attacks first. Select an attack zone to see Black's defense. |
+| [Corner intruder](examples/corner_intruder.txt) | White is already at G2. Black can start at C7 or B6. |
 | [Side seven](examples/side_7.txt) | Black C7 starts a strip of life in a 21-point space ending at the board edge. |
 | [Private eye](examples/private_eye.txt) | White C5 secures capture without taking any of Black's five liberties. |
 | [Four bays](examples/four_bays.txt) | B11 starts a defense in a single 115-point region. |
@@ -81,6 +83,14 @@ two layers have to be clear**. Try **Solid center** and select
 All 25 central points can be opposing stones. **Mixed center** includes friendly stones as well.
 In **Blocked ring** just one more enemy stone interrupts the perimeter
 and the solver withholds this proof.
+
+**Even if White plays first**, Black can force life in a clear
+rectangle at least 6×6. In **Open seventeen**, switch the turn to
+White. Each of the [four zones](docs/attack-zones.png) covering the outer two layers has a
+safe response. One example is Black C18 for any attack in the box
+from D3 to S2. The red dots show alternative first attacks on the
+original board. [The proof](FIRST_ATTACK.md) also allows a partially
+occupied center, as in **Central cross**.
 
 **Private eye** is a 20-point invaded rectangle. White C5 leaves all
 five of Black's liberties untouched. It closes off C4, giving White
@@ -170,7 +180,7 @@ python3 audit_rectangles.py
 
 GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
 and 3.13 for pushes and pull requests. The project uses only Python's standard
-library. The 111 authored regression cases cover 888 checks under all eight
+library. The 117 authored regression cases cover 936 checks under all eight
 symmetries. They measure performance on these specific positions, including
 expected refusals. They cannot estimate accuracy on arbitrary tsumego.
 
@@ -193,9 +203,10 @@ history. Each fills the rest of a square board with friendly stones.
 The audit solves 276 shapes directly and transposes 253 proofs. It
 verifies 4,380 claims against the independently constructed boards.
 The four losses are 1×1, 1×2, 2×1 and 2×2. A separate attacker-first
-check covers all 88 rectangles with a short side of one or two,
-plus 3×3, 3×4, 4×3 and 4×4. Six give a killing move and 86 give
-a forced defense. The audit
+check covers **416** rectangles. These include all 88 with a short
+side of one or two, 3×3, 3×4, 4×3, 4×4 and all 324 with both sides
+at least six. Six give a killing move and 410 give a forced defense.
+The audit
 checks rule coverage and proof consistency. Its expected outcomes
 come from these same mathematical arguments.
 
@@ -371,7 +382,7 @@ must differ from the input and from one another.
 | `PROVEN_RECTANGLE_MOVE` | The three corners in `frame` orient the [rectangle strategy](RECTANGLES.md). Further friendly moves are required. |
 | `PROVEN_KILL_MOVE` | The move captures the target or a structural rule proves that capture can be forced. |
 | `TARGET_ALREADY_ALIVE` | A current structural certificate proves pass-life. |
-| `FORCED_LIFE` | The defender can force life despite the attacker moving first. Use the `reply_certificate` table or choose an unblocked entry in `defense_plans` as described [here](RULES.md#blocking-sets). |
+| `FORCED_LIFE` | The defender can force life despite the attacker moving first. Use the `reply_certificate` table, an unblocked entry in [defense_plans](RULES.md#blocking-sets), or the attack zones in [rectangle_defense](FIRST_ATTACK.md). |
 | `FORCED_CAPTURE` | Even playing first, the target owner cannot prevent capture. The `capture_certificate` records the area, rule and supporting wall. |
 | `UNRESOLVED` | No rule proves a move. The position might still have a solution. |
 

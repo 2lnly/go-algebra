@@ -352,6 +352,24 @@ In `safe_six.txt` the defender can choose B3 or C3. After B3 the
 finishes are C4, C3 and C2. After C3 they are B4, B3 and B2. The
 attacker cannot fill all three before the defender chooses a finish.
 
+### Four attack zones
+
+For a fully enclosed rectangle at least 6×6, protect the outer two
+layers and the four points two steps inward from each corner along
+both axes. All must start empty and free of prior friendly stones.
+The [first attack proof](FIRST_ATTACK.md) partitions the outer layers
+into four disjoint zones by rotation. For each zone it supplies an
+opening on a side the attacker has left free. The resulting
+`rectangle_defense` certificate contains the oriented rectangle and
+the four responses. Its verifier reconstructs the zones from the three
+corners without placing any stones.
+
+In a puzzle already containing a single opposing stone in those layers,
+`rectangle-response` verifies an actual opening. The frame must put
+the intrusion on one of the last two rows, outside the first two
+columns, with all other protected points clear. Reversing the order of
+the axes before rotating gives a second family of valid orientations.
+
 ### Blocking sets
 
 A second proof of `FORCED_LIFE` works with a family of three-gate

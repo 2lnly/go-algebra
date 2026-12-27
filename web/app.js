@@ -11,6 +11,7 @@ const rules = {
   "four-gates": "Connect the pair and make two eyes",
   "strip-life": "Force an eye along the edge",
   "rectangle-life": "Two eyes inside a rectangle",
+  "rectangle-response": "Make two eyes after an invasion",
   "split-eyespace": "Split the eyespace",
   "connect-to-life": "Connect to a living chain",
   "extend-eye": "Extend the eye",
@@ -97,6 +98,19 @@ function selectedPlan() {
   return plan ? planRows(plan, $("interference").value) : null;
 }
 
+function selectedSector() {
+  const options = report?.rectangle_defense?.sectors;
+  if (!options) return null;
+  const sector = options[choice];
+  const zone = new Set();
+  if (sector) {
+    const [r, c] = index(sector.from), [y, x] = index(sector.to);
+    for (let i = Math.min(r, y); i <= Math.max(r, y); i++)
+      for (let j = Math.min(c, x); j <= Math.max(c, x); j++) zone.add(coord(i, j));
+  }
+  return {zone, ...sector || options[0]};
+}
+
 function draw() {
   const board = $("board");
   const move = report?.moves[choice]?.move;
@@ -109,6 +123,7 @@ function draw() {
   const length = Number($("length").value);
   const ring = rectangle && $("show-ring").checked ? new Set(view.required) : null;
   const prefix = rectangle?.slice(0, length);
+  const sector = selectedSector();
   const edge = new Set(prefix?.map(row => row[0]));
   const backing = new Set(prefix?.map(row => row[1]));
   const plan = selectedPlan();
@@ -151,7 +166,8 @@ function draw() {
     button.dataset.coord = name;
     if (cell !== ".") button.append(node("span", "", "stone " + cell));
     let mark = "";
-    if (name === plan?.response) mark = "potential";
+    if (name === plan?.response || name === sector?.response) mark = "potential";
+    else if (sector?.zone.has(name)) mark = "zone";
     else if (name === neighbor) mark = "neighbor";
     else if (name === pocket || name === gate) mark = "selected-response";
     else if (finishes.has(name)) mark = "finish";
@@ -217,13 +233,15 @@ function draw() {
     (length < rectangle.length ? " Close at the diamond or extend at the square." : ""));
   if (pairPoint) changes.push("Blue squares show two routes to the ring at " + pairPoint + ".");
   if (plan) changes.push("Green marks the defense. Rust rings mark attacks that block this plan.");
+  if (sector) changes.push((sector.zone.size ? "Red dots mark possible attacks. " : "") +
+    "The green ring marks the defense at " + sector.response + ".");
   if (neighbor) changes.push("The blue ring marks neighbor " + neighbor + ".");
   if (gate) changes.push("The blue square marks " + gate + (finishes.size
     ? ". Diamonds show its finishing points." : ". This response alone secures two eyes."));
   if (responses.size && !pocket && !gate) changes.push("Blue squares show safe replies.");
   if (view?.captured.some(name => !responses.has(name))) changes.push("Crosses show captures.");
   setText("hint", preview ? "One-move preview. " + changes.join(" ") + " Click to return." :
-    pairPoint || defense || plan ? changes.join(" ") : hints[tool]);
+    pairPoint || defense || plan || sector ? changes.join(" ") : hints[tool]);
 }
 
 function render(message = "") {
@@ -283,13 +301,18 @@ function render(message = "") {
   $("strip-map").hidden = !strips;
   $("rectangle-map").hidden = !rectangle;
   if (rectangle) {
-    $("ring-toggle").hidden = view.required.length === rectangle.length * rectangle[0].length;
-    renderRectangle(rectangle, view.board_edge);
+    $("ring-toggle").hidden = !!view.intruder || view.required.length === rectangle.length * rectangle[0].length;
+    $("rectangle-proof").href = "https://github.com/2lnly/go-algebra/blob/main/" +
+      (view.intruder ? "FIRST_ATTACK.md" : "RECTANGLES.md");
+    renderRectangle(rectangle, view.board_edge, view.intruder);
   }
   if (strips) renderStrip(strips);
   $("plan-map").hidden = !plan;
   if (plan) renderPlans(plan);
-  $("gate-map").hidden = !move?.finishes && !four && !defense;
+  const sectors = report?.rectangle_defense?.sectors;
+  $("sector-map").hidden = !sectors;
+  if (sectors) renderSectors(sectors);
+  $("gate-map").hidden = !move?.finishes && !four && (!defense || !!sectors);
   setText("gate-title", plan ? "After " + plan.response : defense ? "Defensive responses" : four ? "Neighbor, anchor and finish" : "Response and finish");
   setText("gate-instructions", plan ? (four ? "Choose a free neighbor, then a free anchor, then a free finish in that row." :
     "Choose an empty point on the left, then a free finish from its row.") :
@@ -357,6 +380,7 @@ function render(message = "") {
   if (lost) why = report.capture_reason;
   if (defense) why = "The attack can occupy at most one response point. The defender takes a free one. If its row lists finishes, take a free finish on the following turn.";
   if (plan) why = "No first attack blocks every plan. Select the attack to remove unavailable rows, then choose a remaining defense.";
+  if (sectors) why = "Four zones cover the outer two layers. Select the zone containing the first attack to see a safe opening on the other side.";
   if (!verified) why = "None of the current rules proves a winning move here. The puzzle may still have a solution.";
   setText("why", why);
   const evidence = [];
@@ -410,6 +434,7 @@ function render(message = "") {
   ];
   if (move) details.unshift(["Rule", move.rule]);
   if (lost) details.unshift(["Rule", report.capture_certificate.rule]);
+  if (sectors) details.unshift(["Rule", "Rectangle defense"]);
   if (puzzle.ko) details.push(["Forbidden point", puzzle.ko]);
   for (const [key, value] of details) stats.append(node("dt", key), node("dd", String(value)));
   setText("notes", [...report.notes, ...report.rejected_candidates].join(" ") || "Full-board edges and no suicide. This result applies only to the marked chain.");
@@ -459,7 +484,28 @@ $("interference").onchange = () => {
   render();
 };
 
-function renderRectangle(grid, boardEdge) {
+function renderSectors(sectors) {
+  const buttons = $("sectors");
+  buttons.replaceChildren();
+  [...sectors, null].forEach((sector, i) => {
+    const b = node("button", sector ? sector.from + "–" + sector.to : "Elsewhere or pass");
+    b.append(node("strong", "→ " + (sector || sectors[0]).response));
+    b.dataset.sector = i;
+    press(b, i === choice);
+    b.onclick = () => {
+      choice = i;
+      render();
+      buttons.children[i].focus({preventScroll:true});
+    };
+    buttons.append(b);
+  });
+  const {zone, frame, response} = selectedSector();
+  const when = zone.size ? "For any of the " + zone.size + " marked attacks" : "If the outer layers stay clear";
+  setText("sector-guide", when + ", defend at " + response + ". Build the first eye from " +
+    frame[0] + " toward " + frame[1] + ".");
+}
+
+function renderRectangle(grid, boardEdge, intruder) {
   const h = grid.length, w = grid[0].length;
   $("length").max = h;
   const t = Number($("length").value);
@@ -474,6 +520,9 @@ function renderRectangle(grid, boardEdge) {
   } else if (t >= 5) {
     plan = "If invading stones remain, capture them at " + grid[0][0] +
       ". At least four empty points remain in a line. Take a free internal point to split it into two eyes.";
+  } else if (intruder) {
+    plan = "The intruder at " + intruder + " leaves two strips available. Look for a clear one starting at " +
+      grid[1][w-1] + " or " + grid[h-1][1] + ". If both are disturbed, use the corner proof.";
   } else if (w === 3) {
     plan = t >= h-2 ? "Every remaining point already touches the enlarged target, giving a separate eye." :
       "Seal the opposite side at " + grid[t][2] + " if free. Otherwise secure one end of each remaining pair of side points beside an uncovered center.";

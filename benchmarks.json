@@ -1,6 +1,12 @@
 {
   "description": "Authored structural regressions, not a representative tsumego strength benchmark.",
   "cases": [
+    {"id":"safe-square","file":"examples/safe_square.txt","target":"A8","turn":"O","status":"FORCED_LIFE","moves":[]},
+    {"id":"corner-intruder","file":"examples/corner_intruder.txt","target":"A8","turn":"X","status":"PROVEN_RECTANGLE_MOVE","moves":["C7","B6"]},
+    {"id":"side-intruder","file":"examples/side_intruder.txt","target":"A8","turn":"X","status":"PROVEN_RECTANGLE_MOVE","moves":["C7","F7"]},
+    {"id":"open-seventeen-attack","file":"examples/open_seventeen.txt","target":"A19","turn":"O","status":"FORCED_LIFE","moves":[]},
+    {"id":"central-cross","file":"examples/central_cross.txt","target":"A11","turn":"O","status":"FORCED_LIFE","moves":[]},
+    {"id":"double-intrusion","file":"examples/double_intrusion.txt","target":"A8","turn":"X","status":"UNRESOLVED","moves":[]},
     {"id":"side-seven","file":"examples/side_7.txt","title":"Side seven","target":"A8","turn":"X","status":"PROVEN_RECTANGLE_MOVE","moves":["C7"]},
     {"id":"side-four","file":"examples/side_4.txt","title":"Side four","target":"A5","turn":"X","status":"PROVEN_RECTANGLE_MOVE","moves":["C4"]},
     {"id":"side-twelve","file":"examples/side_12.txt","title":"Side twelve","target":"A13","turn":"X","status":"PROVEN_RECTANGLE_MOVE","moves":["C12"]},

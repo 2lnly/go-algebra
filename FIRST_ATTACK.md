@@ -1,6 +1,7 @@
 # Life after one invasion in a rectangle
 
-For chambers five points wide use the
+For chambers four or five points wide and at least five points long,
+use the [four-column argument](FOUR_COLUMNS.md),
 [five-column argument](FIVE_COLUMNS.md) or the [5×5 case](FIVE_SQUARE.md).
 These require a different way to choose the opening. Divide each axis
 into halves, assigning an odd middle line to the second half. Reflect

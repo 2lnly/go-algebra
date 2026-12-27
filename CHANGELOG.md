@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.30.0
+
+- Prove life in four-wide rectangles after a single invasion, including
+  the cases where three corners are already obstructed after the first eye.
+- Check all 529 isolated empty rectangle dimensions on **both** turns.
+  The audit verifies 4,914 claims across 1,058 marked puzzles.
+- Add 20- and 44-point examples with a first attack or an existing invader.
+
 ## 0.29.0
 
 - Force two eyes with strips on three sides. The side lengths are

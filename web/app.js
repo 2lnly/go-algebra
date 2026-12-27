@@ -561,7 +561,8 @@ function renderRectangle(grid, boardEdge, intruder, far) {
     plan = "Try a clear strip from " + grid[1][w-1] + " or " + grid[h-1][1] +
       ". If both are disturbed, start at " + far.start + " and head toward " + grid[0][w-1] + ".";
   } else if (intruder && h === 5 && t === 4) {
-    plan = "Try a clear strip from " + grid[1][w-1] + " or " + grid[h-2][w-1] +
+    plan = w === 4 ? "Every remaining vacancy touches the extended target. The remaining region gives a second eye." :
+      "Try a clear strip from " + grid[1][w-1] + " or " + grid[h-2][w-1] +
       ". If both are disturbed, protect the middle using the coverage argument for five rows.";
   } else if (intruder) {
     plan = "The intruder at " + intruder + " leaves two strips available. Look for a clear one starting at " +

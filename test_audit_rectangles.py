@@ -26,33 +26,21 @@ class RectangleAudit(unittest.TestCase):
             },
         })
         self.assertEqual(report["attacker_first"], {
-            "rectangles": 43, "solves": 25, "transported": 18, "verified_claims": 48,
-            "statuses": {"PROVEN_KILL_MOVE": 6, "FORCED_LIFE": 37},
+            "rectangles": 49, "solves": 28, "transported": 21, "verified_claims": 54,
+            "statuses": {"PROVEN_KILL_MOVE": 6, "FORCED_LIFE": 43},
         })
-        self.assertEqual(solve.call_count, 53)
-        self.assertEqual(len({call.args[0] for call in solve.call_args_list}), 53)
+        self.assertEqual(solve.call_count, 56)
+        self.assertEqual(len({call.args[0] for call in solve.call_args_list}), 56)
         expected = [
             audit_rectangles.chamber(h, w, turn)
             for h in range(1, 8) for w in range(1, 8) for turn in "XO"
-            if turn == "X" or min(h, w) <= 3 or max(h, w) <= 4 or min(h, w) >= 5
         ]
         self.assertCountEqual([call.kwargs["expected"] for call in verify.call_args_list], expected)
 
     def test_attacker_first_scope_through_the_maximum_dimension(self):
-        sizes = {
-            (h, w) for h in range(1, 24) for w in range(1, 24)
-            if audit_rectangles._attacker_case(h, w)
-        }
-        self.assertEqual(len(sizes), 491)
-        self.assertEqual(sum(h >= w for h, w in sizes), 257)
-        self.assertEqual(sum(h < w for h, w in sizes), 234)
-        self.assertTrue(all((3, n) in sizes for n in range(1, 24)))
-        self.assertEqual(sum(min(h, w) >= 6 for h, w in sizes), 324)
-        self.assertEqual(sum(audit_rectangles._expected(h, w, "O")[0] == "FORCED_LIFE"
-                             for h, w in sizes), 485)
-        self.assertTrue(all((w, h) in sizes for h, w in sizes))
-        self.assertFalse({(4, 5), (4, 18)} & sizes)
-        self.assertTrue({(5, 5), (23, 5)} <= sizes)
+        losses = {(h, w) for h in range(1, 24) for w in range(1, 24)
+                  if audit_rectangles._expected(h, w, "O")[0] != "FORCED_LIFE"}
+        self.assertEqual(losses, {(1, 1), (1, 2), (2, 1), (2, 2), (1, 3), (3, 1)})
 
     def test_maximum_rectangle_is_fully_enclosed_by_the_marked_chain(self):
         d = audit_rectangles.chamber(23, 23)

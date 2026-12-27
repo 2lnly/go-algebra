@@ -389,11 +389,12 @@ the intrusion on one of the last two rows, outside the first two
 columns, with all other protected points clear. Reversing the order of
 the axes before rotating gives a second family of valid orientations.
 
-For a chamber five points wide and at least five points long, use
+For a chamber four or five points wide and at least five points long, use
 [reflections](FIRST_ATTACK.md) to divide the area into quadrants.
 The initial intruder must be outside the first two rows and first
-two columns. The extra inner points coincide in the middle column.
-This leaves two distinct points to protect, or one for a square.
+two columns. At width four the entire chamber is protected. At width
+five the extra inner points coincide in the middle column, leaving
+two distinct points to protect, or one for a square.
 
 ### Blocking sets
 

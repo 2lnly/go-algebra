@@ -1,7 +1,7 @@
 """A rectangular chamber with an extra opposing turn.
 
 Orient the first disturbance away from the initial side. Four rotations
-cover the outer band in a large rectangle. In a five-wide rectangle we
+cover the outer band in a large rectangle. At widths four and five we
 reflect along the two axes to cover four quadrants. See FIRST_ATTACK.md
 for the strip and corner arguments. This module operates on coordinates
 and the original board only.
@@ -32,16 +32,16 @@ def _frames(diagram: Diagram):
     # Removing a single point cannot disconnect the two-layer ring.
     # Its empty component still determines all four extreme coordinates.
     for region in board.components("."):
-        if len(region) < 24:
+        if len(region) < 19:
             continue
         top, bottom = min(region) // board.size, max(region) // board.size
         columns = {p % board.size for p in region}
         left, right = min(columns), max(columns)
         h, w = bottom - top + 1, right - left + 1
-        if min(h, w) >= 5:
+        if min(h, w) >= 4 and max(h, w) >= 5:
             start = top * board.size + left
             end, across = bottom * board.size + left, top * board.size + right
-            yield (start, across, end) if h == 5 and w > h else (start, end, across)
+            yield (start, across, end) if h < 6 and w > h else (start, end, across)
 
 
 def protected(grid: tuple[tuple[int, ...], ...]) -> frozenset[int]:
@@ -59,7 +59,7 @@ def _chamber(diagram: Diagram, frame: Frame):
     except ValueError:
         return None
     h, w = len(grid), len(grid[0])
-    if not (min(h, w) >= 6 or (w == 5 and h >= 5)):
+    if not (min(h, w) >= 6 or (w in (4, 5) and h >= 5)):
         return None
     area = frozenset(p for row in grid for p in row)
     wall = board.boundary(area)
@@ -96,7 +96,7 @@ def verify_response(diagram: Diagram, move: int, frame: Frame) -> bool:
     if move != grid[0][1] or len(occupied) != 1:
         return False
     point = next(iter(occupied))
-    zone = grid[2:] if len(grid[0]) == 5 else grid[-2:]
+    zone = grid[2:] if len(grid[0]) <= 5 else grid[-2:]
     return (diagram.board.cells[point] != diagram.to_play
             and any(point in row[2:] for row in zone))
 
@@ -118,7 +118,7 @@ def sectors(diagram: Diagram, frame: Frame) -> list[dict]:
     result = []
     base = rows(board, frame)
     h, w = len(base), len(base[0])
-    if w == 5:
+    if w <= 5:
         # Split into halves. For odd lengths assign the middle line to
         # the lower or right half, fixing the tie deterministically.
         origin, end, across = frame

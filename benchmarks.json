@@ -1,6 +1,11 @@
 {
   "description": "Authored structural regressions, not a representative tsumego strength benchmark.",
   "cases": [
+    {"id":"four-corner","file":"examples/four_corner.txt","target":"A7","turn":"X","status":"PROVEN_RECTANGLE_MOVE","moves":["C6"]},
+    {"id":"four-middle","file":"examples/four_middle.txt","target":"A7","turn":"X","status":"PROVEN_RECTANGLE_MOVE","moves":["C6","C2"]},
+    {"id":"safe-forty-four","file":"examples/safe_forty_four.txt","target":"A13","turn":"O","status":"FORCED_LIFE","moves":[]},
+    {"id":"long-invasion","file":"examples/long_invasion.txt","target":"A13","turn":"X","status":"PROVEN_RECTANGLE_MOVE","moves":["C12","C2"]},
+    {"id":"four-wide-attack","file":"examples/four_wide.txt","target":"A7","turn":"O","status":"FORCED_LIFE","moves":[]},
     {"id":"open-ends","file":"examples/open_ends.txt","target":"A13","turn":"X","status":"PROVEN_STRIP_MOVE","moves":["C12"]},
     {"id":"short-turn","file":"examples/short_turn.txt","target":"A11","turn":"X","status":"PROVEN_STRIP_MOVE","moves":["C10"]},
     {"id":"uneven-sides","file":"examples/uneven_sides.txt","target":"A13","turn":"X","status":"PROVEN_STRIP_MOVE","moves":["C12","H12"]},

@@ -1,6 +1,6 @@
 # Go Algebra Lab
 
-Version 0.29.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.30.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 Find a move to live or kill in Go using geometry, graph theory and
 symmetry. The solver checks each proposed opening on its own.
@@ -10,6 +10,12 @@ It runs on Python 3.10+ with the standard library.
 The solver gives a checkable mathematical reason for a recommendation.
 Some strategies need further friendly moves. It can also prove that a
 side has no winning move, or report `UNRESOLVED` when no rule applies.
+
+**For a clear rectangle completely surrounded by one chain**, the
+solver now covers every size from 1×1 to 23×23 on either turn. In that
+isolated setting without ko or prior history, only four dimensions
+lose with the defender first. With the attacker first, six lose.
+See the [full breakdown](#rectangle-coverage).
 
 ## Run it
 
@@ -90,7 +96,7 @@ In **Open ends** the entire space between the two ends can be open.
 Choose **Show the required empty points** to see [which strips matter](docs/open-ends.png).
 
 **Even if White plays first**, Black can force life in a clear
-rectangle at least 5×5. In **Open seventeen**, switch the turn to
+rectangle at least 4×4. In **Open seventeen**, switch the turn to
 White. Each of the [four zones](docs/attack-zones.png) covering the outer two layers has a
 safe response. One example is Black C18 for any attack in the box
 from D3 to S2. The red dots show alternative first attacks on the
@@ -102,6 +108,9 @@ across the middle of each axis. **Corner thirty** shows the answer to
 an invasion at E2. Black C7 starts a strip from B7 toward B2.
 The [five-column proof](FIVE_COLUMNS.md) handles the shorter end.
 The [5×5 proof](FIVE_SQUARE.md) also handles the shared center.
+In **Four corner**, Black C6 starts a defense after White E2.
+The [four-column proof](FOUR_COLUMNS.md) shows how to live even
+when both ends of the rectangle have been disturbed.
 
 **Private eye** is a 20-point invaded rectangle. White C5 leaves all
 five of Black's liberties untouched. It closes off C4, giving White
@@ -191,7 +200,7 @@ python3 audit_rectangles.py
 
 GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
 and 3.13 for pushes and pull requests. The project uses only Python's standard
-library. The 129 authored regression cases cover 1032 checks under all eight
+library. The 134 authored regression cases cover 1072 checks under all eight
 symmetries. They measure performance on these specific positions, including
 expected refusals. They cannot estimate accuracy on arbitrary tsumego.
 
@@ -199,8 +208,10 @@ expected refusals. They cannot estimate accuracy on arbitrary tsumego.
 
 `python3 audit_rectangles.py` checks all **529 ordered pairs of side
 lengths from 1 to 23**. Each fixture is an isolated empty rectangle
-inside a single chain, with the defender first, no ko and no prior
-history. Each fills the rest of a square board with friendly stones.
+inside a single chain, with no ko and no prior history. Each fills
+the rest of a square board with friendly stones. Both turns are
+checked for **1,058** marked puzzles. With the defender first the
+results are as follows.
 
 | Result | Dimensions checked |
 | --- | ---: |
@@ -211,15 +222,16 @@ history. Each fills the rest of a square board with friendly stones.
 | Rectangle strategy | 435 |
 | Forced capture | 4 |
 
-The audit solves 276 shapes directly and transposes 253 proofs. It
-verifies 4,380 claims against the independently constructed boards.
-The four losses are 1×1, 1×2, 2×1 and 2×2. A separate attacker-first
-check covers **491** rectangles. These include every rectangle with a
-short side of one, two or three, 4×4 and all 361 with both sides
-at least five. Six give a killing move and 485 give a forced defense.
-The audit
-checks rule coverage and proof consistency. Its expected outcomes
-come from these same mathematical arguments.
+The four losses are **1×1, 1×2, 2×1 and 2×2**. With the attacker
+first, **1×3 and 3×1** also lose to a central invasion. This gives
+six dimensions with killing moves and 523 with a guaranteed defense.
+The latter require a response.
+
+On each turn the audit solves 276 shapes directly and transposes
+253 proofs. It verifies 4,380 defender-first and 534 attacker-first
+claims against independently constructed boards. The expected
+outcomes come from the same mathematical arguments. This measures
+proof consistency and coverage of this specific puzzle family.
 
 ### Exhaustive small-board check
 

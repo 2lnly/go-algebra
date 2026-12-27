@@ -13,7 +13,7 @@ from test_first_attack import box, setup
 
 
 class ReflectedSectors(unittest.TestCase):
-    widths = (5,)
+    widths = (4, 5)
 
     def test_all_quadrants_agree_with_the_advertised_opening(self):
         for w in self.widths:

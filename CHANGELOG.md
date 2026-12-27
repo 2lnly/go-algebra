@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.23.0
+
+- Add `FORCED_LIFE` for positions where the defender needs to respond
+  and can survive any first attack. Show replies and any required
+  finishes in the editor, JSON, SGF and command-line output.
+- Audit all 88 attacker-first rectangular chambers one or two points
+  wide, up to 23 in length. Check direct responses, rows with three
+  or more finishes and optional independent eyes.
+
 ## 0.22.0
 
 - Strengthen the rectangle proof for chambers at least 6×5 in either

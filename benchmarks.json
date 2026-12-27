@@ -1,6 +1,11 @@
 {
   "description": "Authored structural regressions, not a representative tsumego strength benchmark.",
   "cases": [
+    {"id":"safe-four","file":"examples/safe_four.txt","target":"A6","turn":"O","status":"FORCED_LIFE","moves":[]},
+    {"id":"safe-six","file":"examples/safe_six.txt","target":"A5","turn":"O","status":"FORCED_LIFE","moves":[]},
+    {"id":"safe-eye","file":"examples/safe_eye.txt","target":"A6","turn":"O","status":"FORCED_LIFE","moves":[]},
+    {"id":"two-pockets-attack","file":"examples/two_pockets.txt","target":"A9","turn":"O","status":"FORCED_LIFE","moves":[]},
+    {"id":"wide-fourteen-attack","file":"examples/wide_fourteen.txt","target":"A8","turn":"O","status":"FORCED_LIFE","moves":[]},
     {"id":"solid-center","file":"examples/solid_center.txt","target":"A11","turn":"X","status":"PROVEN_RECTANGLE_MOVE","moves":["C10","J10","B9","K9","B3","K3","C2","J2"]},
     {"id":"mixed-center","file":"examples/mixed_center.txt","target":"A11","turn":"X","status":"PROVEN_RECTANGLE_MOVE","moves":["C10","J10","B9","K9","B3","K3","C2","J2"]},
     {"id":"invaded-rectangle","file":"examples/invaded_rectangle.txt","target":"A9","turn":"X","status":"PROVEN_RECTANGLE_MOVE","moves":["C8","E8","C2","E2"]},

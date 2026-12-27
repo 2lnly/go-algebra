@@ -319,6 +319,34 @@ opening directly. The proof accounts for two opposing plays that can
 interfere away from the first strip and the case where those plays
 obstruct opposite corners. No future boards are checked.
 
+### When the attacker moves first
+
+`FORCED_LIFE` guarantees the defender can live with a response.
+It does not assert pass-life. A response table needs at least two
+distinct keys `y`, each a current liberty of the marked chain T.
+The goal is to secure two initially empty, fully covered components
+in a region bounded solely by T. A separate empty vital region
+bounded solely by T can supply one of the two.
+
+* An empty list at `y` means that removing `y` alone gives the
+  required components.
+* Otherwise at least three distinct finishes `z` must be listed.
+  Each is an empty neighbor of T or `y`. For each pair, deleting
+  both points provides the required components.
+
+No response or finish may have held a defending stone in the supplied
+history. The current ko prohibition applies to the attacker. Two free
+response points protect T from capture. One attack can block only one,
+so take a remaining key. If the row needs a finish, at least two are
+still liberties. Another attack can block only one more. Take a free
+finish. At closure any fully occupied pocket is captured. An independent
+eye cannot be filled while T retains an outside liberty. The verifier
+checks only the supplied point sets by direct component counting.
+
+In `safe_six.txt` the defender can choose B3 or C3. After B3 the
+finishes are C4, C3 and C2. After C3 they are B4, B3 and B2. The
+attacker cannot fill all three before the defender chooses a finish.
+
 ## Immediate capture
 
 For `last-liberty` the attacker plays the only point in `L(T)`. The verifier

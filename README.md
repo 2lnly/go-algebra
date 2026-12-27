@@ -1,6 +1,6 @@
 # Go Algebra Lab
 
-Version 0.22.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.23.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 A mathematical Go life/death rule engine with **no move-sequence search,
 neural networks, training data, or learned evaluations**.
@@ -12,6 +12,10 @@ unsupported positions return `UNRESOLVED`. It also retains static life analysis
 and a symmetry explorer.
 
 ### Beyond seven points
+
+**Two pockets** works on both turns. Black can save the marked chain.
+Switch to White and the editor shows [why there is no forced kill](RULES.md#when-the-attacker-moves-first).
+Select a defensive response to see any required finishing move.
 
 Choose **Open seventeen** for a 17×17 chamber. Black C18 starts a
 strip inside a 289-point region. Slide the [eye length control](docs/rectangle.png)
@@ -143,7 +147,7 @@ python3 audit_rectangles.py
 
 GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
 and 3.13 for pushes and pull requests. The project uses only Python's standard
-library. The 99 authored regression cases cover 792 checks under all eight
+library. The 104 authored regression cases cover 832 checks under all eight
 symmetries. They measure performance on these specific positions, including
 expected refusals. They cannot estimate accuracy on arbitrary tsumego.
 
@@ -165,8 +169,9 @@ history. Each fills the rest of a square board with friendly stones.
 
 The audit solves 276 shapes directly and transposes 253 proofs. It
 verifies 4,380 claims against the independently constructed boards.
-The four losses are 1×1, 1×2, 2×1 and 2×2. There is a separate
-attacker-first check for areas of at most four points. The audit
+The four losses are 1×1, 1×2, 2×1 and 2×2. A separate attacker-first
+check covers all 88 rectangles with a short side of one or two.
+Six give a killing move and 82 give a forced defense. The audit
 checks rule coverage and proof consistency. Its expected outcomes
 come from these same mathematical arguments.
 
@@ -180,7 +185,7 @@ counts include diagrams without a reconstructed legal game history.
 | Size | All grids | Valid setups | Marked inputs | Distinct up to symmetry and color | Unresolved inputs |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 2×2 | 81 | 57 | 176 | 16 | 16 |
-| 3×3 | 19,683 | 12,675 | 78,244 | 5,216 | 44,640 |
+| 3×3 | 19,683 | 12,675 | 78,244 | 5,216 | 44,584 |
 
 The audit checks every submitted proof and compares the solver's results
 across each orbit. It also counts orbits independently by Burnside's lemma
@@ -342,6 +347,7 @@ must differ from the input and from one another.
 | `PROVEN_RECTANGLE_MOVE` | The three corners in `frame` orient the [rectangle strategy](RECTANGLES.md). Further friendly moves are required. |
 | `PROVEN_KILL_MOVE` | The move captures the target or a structural rule proves that capture can be forced. |
 | `TARGET_ALREADY_ALIVE` | A current structural certificate proves pass-life. |
+| `FORCED_LIFE` | The defender can force life despite the attacker moving first. After the attack, take an empty key in `reply_certificate`. If its list is nonempty, take a free finish from that list on the next turn. |
 | `FORCED_CAPTURE` | Even playing first, the target owner cannot prevent capture. The `capture_certificate` records the area, rule and supporting wall. |
 | `UNRESOLVED` | No rule proves a move. The position might still have a solution. |
 

@@ -27,11 +27,12 @@ def _expected(height: int, width: int, turn: str) -> tuple[str, int]:
     """Expected result category and number of distinct recommended moves."""
     short, long = sorted((height, width))
     if turn == "O":
+        if (short == 1 and long >= 4) or (short == 2 and long >= 3):
+            return "FORCED_LIFE", 0
         return {
             (1, 1): ("PROVEN_KILL_MOVE", 1),
             (1, 2): ("PROVEN_KILL_MOVE", 2),
             (1, 3): ("PROVEN_KILL_MOVE", 1),
-            (1, 4): ("UNRESOLVED", 0),
             (2, 2): ("PROVEN_KILL_MOVE", 4),
         }[short, long]
     if long <= 2:
@@ -64,7 +65,7 @@ def _check(height: int, width: int, diagram: engine.Diagram, result: engine.Reco
     actual = decoded["status"], len(decoded["moves"])
     if actual != expected:
         raise AssertionError(f"{label} gave {actual}, expected {expected}.")
-    claims = len(result.moves) + int(result.status == "FORCED_CAPTURE")
+    claims = len(result.moves) + int(result.status in {"FORCED_CAPTURE", "FORCED_LIFE"})
     if not verdict["valid"] or verdict["claims_verified"] != claims:
         raise AssertionError(f"{label} failed to verify all {claims} claims.")
     return claims
@@ -75,7 +76,7 @@ def _audit_turn(max_side: int, turn: str) -> dict:
     solves = transported = claims = 0
     for height in range(1, max_side + 1):
         for width in range(1, height + 1):
-            if turn == "O" and height * width > 4:
+            if turn == "O" and width > 2:
                 continue
             diagram = chamber(height, width, turn)
             result = engine.find_moves(diagram)
@@ -101,7 +102,7 @@ def _audit_turn(max_side: int, turn: str) -> dict:
 
 
 def audit(max_side: int = 23) -> dict:
-    """Check all defender-first rectangles and attacker-first areas up to four."""
+    """Check all defender-first rectangles and attacker-first widths one and two."""
     if type(max_side) is not int or not 1 <= max_side <= 23:
         raise ValueError("Use a maximum side length from 1 to 23.")
     return dict(max_side=max_side, defender_first=_audit_turn(max_side, "X"),
@@ -124,7 +125,7 @@ def main() -> int:
         return 0
     print(f"Rectangle audit passed up to {args.max_side}×{args.max_side}.")
     for field, label in (("defender_first", "Defender first"),
-                         ("attacker_first", "Attacker first, up to four points")):
+                         ("attacker_first", "Attacker first, short side up to two")):
         totals = report[field]
         print(f"{label} · {totals['rectangles']} rectangles · {totals['solves']} solves · "
               f"{totals['transported']} transposes · {totals['verified_claims']} verified claims")

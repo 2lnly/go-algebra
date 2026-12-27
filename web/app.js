@@ -96,7 +96,8 @@ function draw() {
   const backing = new Set(prefix?.map(row => row[1]));
   const anchors = view && report.moves[choice].anchors;
   if (!anchors?.[neighbor]) neighbor = null;
-  const finishMap = view && (neighbor ? anchors[neighbor] : report.moves[choice].finishes);
+  const defense = report?.reply_certificate;
+  const finishMap = defense || (view && (neighbor ? anchors[neighbor] : report.moves[choice].finishes));
   if (!finishMap?.[gate]) gate = null;
   const finishes = new Set(gate ? finishMap[gate] : []);
   const pairs = report?.moves[choice]?.pairs || report?.capture_certificate?.pairs;
@@ -105,7 +106,7 @@ function draw() {
   const eyes = new Set((pocket ? pocketMap[pocket] : view?.eyes)?.flat());
   const sweep = new Set(view && ["sweep-wall", "anchor-wall", "sweep-race"].includes(report.moves[choice].rule)
     ? report.moves[choice].eyespace : []);
-  const responses = new Set(anchors ? Object.keys(neighbor ? finishMap : anchors)
+  const responses = new Set(defense ? Object.keys(defense) : anchors ? Object.keys(neighbor ? finishMap : anchors)
     : view && (report.status === "PROVEN_MIAI_MOVE" || finishMap) ? report.moves[choice].eyespace : []);
   const active = document.activeElement;
   const focus = active?.classList.contains("point") ? active.dataset.coord : null;
@@ -195,11 +196,12 @@ function draw() {
     (length < rectangle.length ? " Close at the diamond or extend at the square." : ""));
   if (pairPoint) changes.push("Blue squares show two routes to the ring at " + pairPoint + ".");
   if (neighbor) changes.push("The blue ring marks neighbor " + neighbor + ".");
-  if (gate) changes.push("The blue square marks " + gate + ". Diamonds show its finishing points.");
+  if (gate) changes.push("The blue square marks " + gate + (finishes.size
+    ? ". Diamonds show its finishing points." : ". This response alone secures two eyes."));
   if (responses.size && !pocket && !gate) changes.push("Blue squares show safe replies.");
   if (view?.captured.some(name => !responses.has(name))) changes.push("Crosses show captures.");
   setText("hint", preview ? "One-move preview. " + changes.join(" ") + " Click to return." :
-    pairPoint ? changes.join(" ") : hints[tool]);
+    pairPoint || defense ? changes.join(" ") : hints[tool]);
 }
 
 function render(message = "") {
@@ -207,13 +209,14 @@ function render(message = "") {
   const move = report?.moves[choice];
   const view = report?.previews[choice];
   const alive = report?.status === "TARGET_ALREADY_ALIVE";
+  const defense = report?.reply_certificate;
   const lost = report?.status === "FORCED_CAPTURE";
   const miai = report?.status === "PROVEN_MIAI_MOVE";
   const triple = report?.status === "PROVEN_THREE_GATE_MOVE";
   const four = report?.status === "PROVEN_FOUR_GATE_MOVE";
   const strips = move?.strips;
   const rectangle = view?.rectangle;
-  const verified = Boolean(move || alive || lost);
+  const verified = Boolean(move || alive || lost || defense);
   const turn = color[puzzle.turn];
   const verb = report?.goal === "live" ? "live" : "kill";
   const count = report?.target.length;
@@ -221,12 +224,14 @@ function render(message = "") {
       " chain at " + puzzle.target + " · " + count + (count === 1 ? " stone" : " stones") : "";
   const hasTarget = Boolean(puzzle.target);
   $("status").classList.toggle("pending", !verified);
-  setText("status", rectangle ? turn + " to live · Rectangle strategy" :
+  setText("status", defense ? turn + " attacks · Defense guaranteed" :
+    rectangle ? turn + " to live · Rectangle strategy" :
     strips ? turn + " to live · Follow the strip" :
     four ? turn + " to live · Three replies needed" :
     triple ? turn + " to live · Two replies needed" : lost ? "Forced capture" : miai ? turn + " to live · Reply needed" : move ? turn + " to " + verb : alive ? "Life certified" :
     report ? "Unresolved" : message ? "Check position" : "Board setup");
-  setText("headline", move ? "Play " + move.move : alive ? "Already alive" : lost ? "No saving move" :
+  setText("headline", defense ? "No forced kill" :
+    move ? "Play " + move.move : alive ? "Already alive" : lost ? "No saving move" :
     report ? "No proof yet" : message ? "Invalid setup" : hasTarget ? "Checking…" : "Select a target");
   setText("context", message || target || (!hasTarget ? "Choose Target and click a stone to analyze its chain." : ""));
   $("choices").replaceChildren();
@@ -259,9 +264,9 @@ function render(message = "") {
     renderRectangle(rectangle);
   }
   if (strips) renderStrip(strips);
-  $("gate-map").hidden = !move?.finishes && !four;
-  setText("gate-title", four ? "Neighbor, anchor and finish" : "Response and finish");
-  setText("gate-instructions", four
+  $("gate-map").hidden = !move?.finishes && !four && !defense;
+  setText("gate-title", defense ? "Defensive responses" : four ? "Neighbor, anchor and finish" : "Response and finish");
+  setText("gate-instructions", defense ? "Select a response to see whether another play is needed. These are the defender’s options after the attack." : four
     ? "Select a neighbor to see its anchors. Select an anchor to highlight its finishes."
     : "Choose an empty response on your next turn. On the turn after that, use an empty finish from the same row.");
   $("neighbors").hidden = !four;
@@ -279,15 +284,15 @@ function render(message = "") {
     };
     $("neighbors").append(b);
   }
-  const finishMap = neighbor ? move.anchors[neighbor] : move?.finishes;
+  const finishMap = defense || (neighbor ? move.anchors[neighbor] : move?.finishes);
   $("gate-rows").replaceChildren();
   if (finishMap) for (const [point, options] of Object.entries(finishMap)) {
     const b = node("button");
-    b.append(node("strong", point), node("span", options.join(", ")));
+    b.append(node("strong", point), node("span", options.length ? options.join(", ") : "Two eyes immediately"));
     b.dataset.gate = point;
     press(b, gate === point);
     b.onclick = () => {
-      preview = true;
+      preview = !defense;
       gate = point === gate ? null : point;
       render();
       $("gate-rows").querySelector('[data-gate="' + point + '"]').focus({preventScroll:true});
@@ -316,12 +321,14 @@ function render(message = "") {
   $("sgf").title = puzzle.ko ? "Use JSON to preserve a ko restriction." : "";
   if (!report) return;
   setText("version", "Go Algebra · v" + report.engine_version);
-  setText("rule", move ? rules[move.rule] : alive ? "Two protected regions" : lost ? "Why the chain falls" : "What this means");
+  setText("rule", defense ? "Why the chain survives" :
+    move ? rules[move.rule] : alive ? "Two protected regions" : lost ? "Why the chain falls" : "What this means");
   let why = move?.reason;
   if (move?.rule === "split-eyespace") why = move.move + " divides one space into separate regions. The marked chain now has two protected regions and can survive even if " + turn + " keeps passing.";
   if (move?.rule === "star-nakade") why = "Every other point in the chamber touches " + move.move + ". Playing there prevents two eyes. The surrounding wall holds until capture.";
   if (alive) why = "This chain already has enough protected regions to survive even if its owner always passes.";
   if (lost) why = report.capture_reason;
+  if (defense) why = "The attack can occupy at most one response point. The defender takes a free one. If its row lists finishes, take a free finish on the following turn.";
   if (!verified) why = "None of the current rules proves a winning move here. The puzzle may still have a solution.";
   setText("why", why);
   const evidence = [];

@@ -233,6 +233,17 @@ def verify_bundle(bundle: object, expected: Diagram | None = None) -> dict:
     if status != "TARGET_ALREADY_ALIVE" and bundle.get("life_certificate_now") is not None:
         raise ValueError("Only an already-alive claim can include a current life certificate.")
     capture = bundle.get("capture_certificate")
+    if status == "FORCED_LIFE":
+        from go_safe_reply import verify_replies
+
+        if moves or goal != "kill" or capture is not None:
+            raise ValueError("Forced life requires the attacker to play and no winning attack.")
+        table = assignments_from_json(board, bundle.get("reply_certificate"))
+        if not verify_replies(diagram, table):
+            raise ValueError("The forced life responses failed verification.")
+        return {"valid": True, "claims_verified": 1, "message": "Verified life with a response after the attack."}
+    if "reply_certificate" in bundle:
+        raise ValueError("Only forced life can include a defensive response table.")
     if status == "FORCED_CAPTURE":
         required = {"rule", "area", "support"}
         if (isinstance(capture, dict) and isinstance(capture.get("rule"), str)
@@ -607,6 +618,12 @@ def export_sgf(diagram: Diagram, report: dict) -> str:
 
     message = report["status"] + ". " + (report.get("capture_reason") or "Target stones are marked.")
     message += pair_instructions(report.get("capture_certificate") or {})
+    if report.get("reply_certificate"):
+        table = report["reply_certificate"]
+        properties += "SQ" + "".join(f"[{coord(board.point(p))}]" for p in table)
+        message += " After the attack, the defender takes an empty marked point."
+        for p, options in table.items():
+            message += f" After {p}, finish at {' or '.join(options)}." if options else f" {p} secures two eyes."
     properties += "C[" + escape(message) + "]"
     variants = []
     for move in report["moves"]:

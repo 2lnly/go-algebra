@@ -51,7 +51,8 @@ def _transport(result: Recommendation, size: int, symmetry: int, swap: bool) -> 
         capture = replace(capture, area=frozenset(mapping[p] for p in capture.area),
                           pairs=engine.transform_assignments(capture.pairs, mapping),
                           support=certificate(engine.transform_certificate(capture.support, size, symmetry)))
-    return Recommendation(result.status, result.goal, moves, notes=(note,), capture=capture)
+    responses = engine.transform_assignments(result.replies, engine.permutation(size, symmetry))
+    return Recommendation(result.status, result.goal, moves, notes=(note,), capture=capture, replies=responses)
 
 
 def puzzle_files(directory: Path) -> list[Path]:
@@ -152,6 +153,8 @@ def print_batch(batch: dict) -> None:
             continue
         report = item["proof"]
         labels = []
+        if report.get("reply_certificate"):
+            labels.append("Defender can respond at " + " or ".join(report["reply_certificate"]))
         for proof in report["moves"]:
             label = proof["move"]
             if proof["rule"] in engine.MIAI_RULES:

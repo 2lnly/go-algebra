@@ -25,15 +25,15 @@ class RectangleAudit(unittest.TestCase):
             },
         })
         self.assertEqual(report["attacker_first"], {
-            "rectangles": 8, "solves": 5, "transported": 3, "verified_claims": 11,
-            "statuses": {"PROVEN_KILL_MOVE": 6, "UNRESOLVED": 2},
+            "rectangles": 20, "solves": 11, "transported": 9, "verified_claims": 25,
+            "statuses": {"PROVEN_KILL_MOVE": 6, "FORCED_LIFE": 14},
         })
-        self.assertEqual(solve.call_count, 26)
-        self.assertEqual(len({call.args[0] for call in solve.call_args_list}), 26)
+        self.assertEqual(solve.call_count, 32)
+        self.assertEqual(len({call.args[0] for call in solve.call_args_list}), 32)
         expected = [
             audit_rectangles.chamber(h, w, turn)
             for h in range(1, 7) for w in range(1, 7) for turn in "XO"
-            if turn == "X" or h * w <= 4
+            if turn == "X" or min(h, w) <= 2
         ]
         self.assertCountEqual([call.kwargs["expected"] for call in verify.call_args_list], expected)
 

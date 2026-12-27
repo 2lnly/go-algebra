@@ -16,7 +16,7 @@ from pathlib import Path
 from go_strip import Plan as StripPlan
 from go_rectangle import Frame
 
-VERSION = "0.22.0"
+VERSION = "0.23.0"
 MIAI_RULES = frozenset({"miai-connect", "miai-split", "miai-separator"})
 PAIR_RULES = frozenset({"pair-wall", "pair-pocket", "pair-race"})
 PAIRED_RULES = frozenset({"paired-wall", "paired-pocket", "paired-race"})
@@ -429,6 +429,7 @@ class Recommendation:
     notes: tuple[str, ...] = ()
     symmetry_reused: int = 0
     capture: CaptureProof | None = None
+    replies: Assignments = ()
 
 
 def transform_certificate(source: Certificate | None, size: int, symmetry: int) -> Certificate | None:
@@ -983,6 +984,12 @@ def find_moves(diagram: Diagram) -> Recommendation:
                 invaders.extend(MoveProof("private-eye", p, goal, area, support=support)
                                 for p in sorted(dominance_points(diagram, area, support)))
         result = try_fallback(diagram, result, invaders)
+        if not result.moves:
+            from go_safe_reply import replies, verify_replies
+
+            rows = tuple(sorted(replies(diagram).items()))
+            if rows and verify_replies(diagram, rows):
+                return replace(result, status="FORCED_LIFE", replies=rows, rejected=(), notes=())
     if goal == "live" and not result.moves:
         from go_double_cut import double_cuts
         from go_eye_miai import split_candidates
@@ -1252,6 +1259,8 @@ def move_report(diagram: Diagram, recommendation: Recommendation | None = None) 
         "goal": recommendation.goal,
         "to_play": "Black" if diagram.to_play == "X" else "White",
         "target": coordinates(diagram.target),
+        **({"reply_certificate": {board.coord(y): coordinates(zs) for y, zs in recommendation.replies}}
+           if recommendation.replies else {}),
         "capture_certificate": {
             "rule": capture.rule, "area": coordinates(capture.area),
             "support": certificate_json(capture.support),
@@ -1305,6 +1314,11 @@ def print_moves(diagram: Diagram, report: dict | None = None) -> None:
         print("  Capture area · " + ", ".join(report["capture_certificate"]["area"]))
         for point, pair in report["capture_certificate"].get("pairs", {}).items():
             print(f"  To reach {point}, use {' or '.join(pair)}.")
+    if report.get("reply_certificate"):
+        print("  No forced kill. After the attack, the defender can take a free response.")
+        for point, finishes in report["reply_certificate"].items():
+            extra = " then finish at " + " or ".join(finishes) if finishes else " to secure two eyes"
+            print(f"    Respond at {point}{extra}.")
     for proof in report["moves"]:
         print(f"  Play {proof['move']} [{proof['rule']}]")
         print(f"    {proof['reason']}")

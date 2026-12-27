@@ -27,6 +27,8 @@ const rules = {
   "sweep-race": "Win the outside liberty race",
   "anchor-wall": "Make eyes inside the enclosure",
   "pair-wall": "Secure one point per pair",
+  "pair-pocket": "Pair the routes and close one small eye",
+  "pair-race": "Secure the routes before the wall falls",
 };
 let puzzle, examples, report, tool = "target", choice = 0, preview = false, revision = 0;
 let dialogSession = 0;

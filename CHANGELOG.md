@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.17.0
+
+- Combine the pairing and small-eye theorems. Use the grid's two
+  colors and deficient sets of a matching to identify possible gaps.
+- Apply both complete and partial pairings with a finite outside-liberty
+  budget. Report any remaining eye and the weakest wall's margin.
+- Add the two-sided A2 puzzle and three races with 16–20 points.
+  The earlier staircase gate now has four additional opening proofs
+  and a defender-first forced capture proof.
+
 ## 0.16.0
 
 - Remove the 32-point limit on three-gate life proofs. Bound the number

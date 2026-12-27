@@ -1,6 +1,6 @@
 # Go Algebra Lab
 
-Version 0.16.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.17.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 A mathematical Go life/death rule engine with **no move-sequence search,
 neural networks, training data, or learned evaluations**.
@@ -29,6 +29,12 @@ two regions it seals. No algorithm plays out the opponent's turn.
 Each interior point gets its own two routes from the attacking wall.
 Try selecting a pair to highlight both routes. The opponent can block
 at most one before the attacker takes the other.
+
+In **Two gates**, A2 is the only certified opening for either side.
+Black needs one follow-up at H9 or H8 to live. White can instead
+secure E6 or D5 and close a final eye at H8 and H7. **Narrow race**
+combines this [partial pairing](RULES.md#partial-pairings) with a count
+of the outside liberties of the surrounding stones.
 
 Try **Rectangle twelve** for an empty 3×4 eye space. Three points are
 enough to secure two eyes. After the opening, select a response in the
@@ -105,7 +111,7 @@ python3 audit_small.py
 
 GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
 and 3.13 for pushes and pull requests. The project uses only Python's standard
-library. The 71 authored regression cases cover 568 checks under all eight
+library. The 80 authored regression cases cover 640 checks under all eight
 symmetries. They measure performance on these specific positions, including
 expected refusals. They cannot estimate accuracy on arbitrary tsumego.
 
@@ -183,6 +189,7 @@ rejects zero-liberty chains but does not reconstruct a legal move history.
 | Win a race along the wall | An extension closing a large enclosure | Outside liberties outlast the maximum number of defending turns. |
 | Establish a wall | A move making the attacking chain pass-alive | The attacking wall can close the target's enclosure without filling its own eyes. |
 | Paired routes | An extension leaving two disjoint routes to every uncovered point | A bipartite matching certifies the routes and the verifier checks the assignments directly. |
+| Partial pairing | Two routes per point except for a singleton or adjacent pair | The sweep ends with at most one small eye. The wall can be protected by life or a liberty count. |
 
 The star family includes straight three, bent three, T four, and cross five.
 It is a graph rule, not a learned pattern table. Its proof also handles a

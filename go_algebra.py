@@ -13,8 +13,10 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
-VERSION = "0.16.0"
+VERSION = "0.17.0"
 MIAI_RULES = frozenset({"miai-connect", "miai-split", "miai-separator"})
+PAIR_RULES = frozenset({"pair-wall", "pair-pocket", "pair-race"})
+PAIRED_RULES = frozenset({"paired-wall", "paired-pocket", "paired-race"})
 
 
 COLUMNS = "ABCDEFGHJKLMNOPQRSTUVWXYZ"
@@ -643,7 +645,7 @@ def verify_move_proof(diagram: Diagram, proof: MoveProof) -> bool:
         target = target_chain(diagram)
         if proof.goal != ("live" if target.color == diagram.to_play else "kill"):
             return False
-        if proof.pairs and proof.rule != "pair-wall":
+        if proof.pairs and proof.rule not in PAIR_RULES:
             return False
         if proof.finishes and proof.rule != "three-gates":
             return False
@@ -689,13 +691,11 @@ def verify_move_proof(diagram: Diagram, proof: MoveProof) -> bool:
                 zone = enclosure(diagram, proof.support)
                 return bool(zone and proof.eyespace == zone.area and proof.life is None
                             and proof.move in sweep_points(diagram.board, zone))
-            if proof.rule == "pair-wall":
-                from go_enclosure import enclosure
-                from go_pairing import verify_pairs
+            if proof.rule in PAIR_RULES:
+                from go_routes import route_rule
 
-                zone = enclosure(diagram, proof.support)
-                return bool(zone and proof.eyespace == zone.area and proof.life is None
-                            and verify_pairs(diagram.board, zone, proof.move, proof.pairs))
+                return proof.life is None and proof.rule == route_rule(
+                    diagram, proof.eyespace, proof.support, proof.move, proof.pairs)
             if proof.rule == "anchor-wall":
                 from go_enclosure import verify_anchor
 
@@ -747,6 +747,8 @@ def verify_move_proof(diagram: Diagram, proof: MoveProof) -> bool:
 
 
 CAPTURE_REASONS = {
+    "paired-pocket": "At most one small eye remains when the living wall secures its paired routes.",
+    "paired-race": "The wall can secure its paired routes and finish the sweep before losing its outside liberties.",
     "swept-race": "Each surrounding chain has more outside liberties than there are open points to close, even with the defender moving first.",
     "paired-wall": "The wall has two distinct ways to reach each interior point. The pairs are disjoint, so the defender can threaten only one at a time.",
     "swept-wall": "The independent wall can reach every escape route. After the wall advances, at most two adjacent points can remain.",
@@ -769,13 +771,9 @@ def capture_rule(diagram: Diagram, area: frozenset[int], support: Certificate | 
         return None
     attacker = replace(diagram, to_play="O" if target.color == "X" else "X", ko=None)
     if pairs:
-        from go_enclosure import enclosure
-        from go_pairing import verify_pairs
+        from go_routes import route_rule
 
-        zone = enclosure(attacker, support)
-        if zone and zone.area == area and verify_pairs(board, zone, None, pairs):
-            return "paired-wall"
-        return None
+        return route_rule(diagram, area, support, None, pairs)
     if area == target.liberties and wall_points(attacker, target, support):
         return "closed-wall"
     if support and support.chains:
@@ -828,21 +826,17 @@ def forced_capture(diagram: Diagram, target: Chain) -> CaptureProof | None:
         rule = capture_rule(diagram, area, support)
         if rule:
             return CaptureProof(rule, area, support)
-    if wall.chains:
-        from go_enclosure import enclosure
-        from go_pairing import assign
-
-        zone = enclosure(replace(diagram, to_play=opponent, ko=None), wall)
-        if zone:
-            pairs = assign(board, zone, None)
-            if pairs and capture_rule(diagram, zone.area, wall, pairs) == "paired-wall":
-                return CaptureProof("paired-wall", zone.area, wall, pairs)
+    from go_routes import forced
     from go_sweep_race import race_sweep
 
+    if wall.chains:
+        proof = forced(diagram, wall)
+        if proof:
+            return proof
     area, ports = race_sweep(diagram, defender_first=True)
     if ports:
         return CaptureProof("swept-race", area, None)
-    return None
+    return forced(diagram, None)
 
 
 def find_moves(diagram: Diagram) -> Recommendation:
@@ -909,25 +903,24 @@ def find_moves(diagram: Diagram) -> Recommendation:
             MoveProof("shared-liberties", p, goal, target.liberties, support=enemy_life)
             for p in sorted(wall_points(diagram, target, enemy_life))
         )
+        from go_routes import attacks
+
         zone = enclosure(diagram, enemy_life)
         if zone:
-            from go_pairing import assign, pair_candidates
-
             sweeps = sweep_points(board, zone)
             candidates.extend(
                 MoveProof("sweep-wall", p, goal, zone.area, support=enemy_life)
                 for p in sorted(sweeps)
             )
-            candidates.extend(
-                MoveProof("pair-wall", p, goal, zone.area, support=enemy_life,
-                          pairs=assign(board, zone, p))
-                for p in sorted(pair_candidates(board, zone.inside, zone.ports) - sweeps)
-            )
+            candidates.extend(attacks(board, zone, enemy_life, sweeps))
         if not candidates:
-            from go_sweep_race import race_sweep
+            from go_sweep_race import race_sweep, race_zone
 
             area, openings = race_sweep(diagram)
             candidates.extend(MoveProof("sweep-race", p, goal, area) for p in sorted(openings))
+            zone = race_zone(diagram)
+            if zone:
+                candidates.extend(attacks(board, zone, None, openings))
         if not candidates:
             candidates.extend(MoveProof("anchor-wall", p, goal) for p in sorted(anchor_candidates(diagram, target)))
     result = check_candidates(diagram, goal, candidates)
@@ -1036,6 +1029,8 @@ def check_candidates(diagram: Diagram, goal: str, candidates: list[MoveProof]) -
 
 
 RULE_REASONS = {
+    "pair-pocket": "If the defender plays in an untouched pair, take the other end. Otherwise take a point in any fresh pair. Sweep from the living wall.",
+    "pair-race": "If the defender plays in an untouched pair, take the other end. Otherwise secure any fresh pair. Advance the wall before its outside liberties run out.",
     "four-gates": "Three more friendly plays secure life. Take an empty neighbor, connect the pair to the target at a listed anchor, then take a free finish from that row.",
     "sweep-race": "Extend the wall here, then fill vacant points touching it. The outside liberties keep every wall standing through capture.",
     "three-gates": "Two more friendly plays secure life. At your next turn choose a free response. On the following turn take a free finish from that response's row. At most two finishes can be blocked.",
@@ -1073,6 +1068,13 @@ def sweep_margin(diagram: Diagram, area: frozenset[int]) -> str:
 
 def explain_move(diagram: Diagram, proof: MoveProof) -> str:
     explanation = RULE_REASONS[proof.rule]
+    if proof.rule in {"pair-pocket", "pair-race"}:
+        from go_routes import remainder
+
+        explanation += remainder(diagram, proof.support, proof.move, proof.pairs)
+        if proof.rule == "pair-race":
+            explanation += sweep_margin(diagram, proof.eyespace)
+        return explanation
     if proof.rule == "sweep-race":
         return explanation + sweep_margin(diagram, proof.eyespace)
     if proof.rule in {"anchor-wall", "sweep-wall"}:
@@ -1126,6 +1128,13 @@ def move_report(diagram: Diagram, recommendation: Recommendation | None = None) 
         return {"pairs": {board.coord(p): coordinates(ports) for p, ports in pairs}} if pairs else {}
 
     capture = recommendation.capture
+    capture_reason = CAPTURE_REASONS[capture.rule] if capture else None
+    if capture and capture.rule in {"paired-pocket", "paired-race"}:
+        from go_routes import remainder
+
+        capture_reason += remainder(diagram, capture.support, None, capture.pairs)
+    if capture and capture.rule in {"swept-race", "paired-race"}:
+        capture_reason += sweep_margin(diagram, capture.area)
     return {
         "schema": SCHEMA,
         "engine_version": VERSION,
@@ -1139,9 +1148,7 @@ def move_report(diagram: Diagram, recommendation: Recommendation | None = None) 
             "support": certificate_json(capture.support),
             **pairs_json(capture.pairs),
         } if capture is not None else None,
-        "capture_reason": (CAPTURE_REASONS[capture.rule] + (
-            sweep_margin(diagram, capture.area) if capture.rule == "swept-race" else ""
-        )) if capture else None,
+        "capture_reason": capture_reason,
         "life_certificate_now": certificate_json(certify_life(board, board.cells[min(diagram.target)])[0])
             if recommendation.status == "TARGET_ALREADY_ALIVE" else None,
         "method": "Graph rules and single-move certificate checks; no move-sequence search",

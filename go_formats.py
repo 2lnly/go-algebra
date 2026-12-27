@@ -14,7 +14,7 @@ from pathlib import Path
 
 from go_algebra import (
     VERSION, AnchorPlans, Assignments, Board, Certificate, Diagram, MoveProof, MIAI_RULES, RULE_REASONS,
-    capture_rule, play_once, verify_certificate, verify_move_proof,
+    PAIR_RULES, PAIRED_RULES, capture_rule, play_once, verify_certificate, verify_move_proof,
 )
 
 SCHEMA = "go-algebra-proof-v1"
@@ -208,7 +208,8 @@ def verify_bundle(bundle: object, expected: Diagram | None = None) -> dict:
     capture = bundle.get("capture_certificate")
     if status == "FORCED_CAPTURE":
         required = {"rule", "area", "support"}
-        if isinstance(capture, dict) and capture.get("rule") == "paired-wall":
+        if (isinstance(capture, dict) and isinstance(capture.get("rule"), str)
+                and capture["rule"] in PAIRED_RULES):
             required.add("pairs")
         if (moves or goal != "live" or not isinstance(capture, dict)
                 or set(capture) != required or not isinstance(capture["rule"], str)):
@@ -248,7 +249,7 @@ def verify_bundle(bundle: object, expected: Diagram | None = None) -> dict:
         if four != (value["rule"] == "four-gates"):
             raise ValueError("Four gates requires its own status and matching proof.")
         allowed = {"move", "rule", "reason", "eyespace", "life_certificate_after_move", "support_certificate_before_move"}
-        if value["rule"] == "pair-wall":
+        if value["rule"] in PAIR_RULES:
             allowed.add("pairs")
         if triple:
             allowed.add("finishes")
@@ -264,7 +265,7 @@ def verify_bundle(bundle: object, expected: Diagram | None = None) -> dict:
             points_from_json(board, value.get("eyespace")),
             certificate_from_json(board, value.get("life_certificate_after_move")),
             certificate_from_json(board, value.get("support_certificate_before_move")),
-            pairs=assignments_from_json(board, value.get("pairs")) if value["rule"] == "pair-wall" else (),
+            pairs=assignments_from_json(board, value.get("pairs")) if value["rule"] in PAIR_RULES else (),
             finishes=assignments_from_json(board, value.get("finishes")) if triple else (),
             anchors=anchors_from_json(board, value.get("anchors")) if four else ())
         _validate_witness_fields(diagram, proof)

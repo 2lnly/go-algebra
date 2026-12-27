@@ -550,6 +550,33 @@ In `staircase.txt`, H9 covers H8 directly. White can still reach E5
 using E6 or D5 and B2 using B3 or A2. In `staircase_gate.txt`, the
 missing G8 route makes H9 the only opening certified by this rule.
 
+### Partial pairings
+
+The matching can omit a singleton or an adjacent pair of required
+points. Secure an extension from each assigned pair as before. The
+remaining unassigned points outside the reach of these extensions are
+a subset of the omitted set. The small-eye argument closes this final
+pocket. `pair-pocket` checks the assignment after the proposed opening,
+and `paired-pocket` checks it with no port taken in advance. In
+`two_gates.txt`, A2 leaves E5 covered by E6 or D5, with only H8 and H7
+outside the sweep. Starting with the defender instead, A2 can save the
+target with one more friendly play.
+
+To find an omission, color the grid like a checkerboard. Each demand
+uses ports of the opposite color, so the two matching problems are
+independent. An adjacent pair omits at most one demand of each color.
+After removing demands covered directly by the opening, repair the
+maximum matching. More than two unmatched copies of one color cannot
+be fixed by dropping a single demand of that color.
+
+For each unmatched copy, follow alternating paths through the occupied
+ports and their owners. Every neighboring port is used inside the
+reached set of demands. At least one copy there is unmatched, so Hall's
+condition fails inside that set. The one omitted demand of that color
+must belong to **every** such set. Test the intersection and require
+adjacency if both colors need an omission. The verifier needs only the
+submitted disjoint edges and the geometry of what remains.
+
 ### Counting outside liberties during a sweep
 
 Let `A` contain all empty components touching the target and let
@@ -578,6 +605,12 @@ first wall capture throughout the argument.
 Each nonfinal attack occupies a point never previously attacked. A
 final retake removes the marked target, present throughout. Neither
 can repeat a board from this strategy.
+
+The same budget works for `pair-race` and `paired-race`. Each secured
+port persists while the wall stands, and every assigned point touches
+a secured port. Every extension thus costs at most one attack per
+point. If the matching is partial, charge the small-eye finish to the
+one or two omitted points. The total still cannot exceed `n`.
 
 ## When the defender plays first
 

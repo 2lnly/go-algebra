@@ -87,20 +87,66 @@ class WallPairing(unittest.TestCase):
                     self.assertCountEqual(claim["area"], area)
                     self.assertEqual({p: set(v) for p, v in claim["pairs"].items()}, pairs)
 
-    def test_single_opening_cannot_be_promoted_to_forced_capture(self):
+    def test_full_cover_and_small_residual_require_distinct_proofs(self):
         attack = puzzle(ONE_GATE)
-        move, = self.checked(attack, "PROVEN_KILL_MOVE")["moves"]
+        move, *others = self.checked(attack, "PROVEN_KILL_MOVE")["moves"]
         self.assertEqual((move["move"], move["rule"]), ("H9", "pair-wall"))
         self.assertEqual(set(move["pairs"]), {"B2", "E5"})
-        self.checked(replace(attack, ko=attack.board.point("H9")), "UNRESOLVED")
+        self.assertEqual([m["move"] for m in others], ["E6", "D5", "B3", "A2"])
+        self.assertTrue(all(m["rule"] == "pair-pocket" for m in others))
+        remaining = self.checked(replace(attack, ko=attack.board.point("H9")), "PROVEN_KILL_MOVE")
+        self.assertEqual(remaining["moves"], others)
         defense = puzzle(ONE_GATE, defend=True)
-        report = self.checked(defense, "UNRESOLVED")
+        report = self.checked(defense, "FORCED_CAPTURE")
+        self.assertEqual(report["capture_certificate"]["rule"], "paired-pocket")
+        self.assertIn("Only H8", report["capture_reason"])
         report.update(status="FORCED_CAPTURE", capture_certificate={
             "rule": "paired-wall", "area": move["eyespace"],
             "support": move["support_certificate_before_move"], "pairs": move["pairs"],
         })
         with self.assertRaises(ValueError):
             verify_bundle(report, expected=defense)
+
+    def test_single_opening_cannot_be_promoted_to_forced_capture(self):
+        from test_partial_pairing import TWO_GATES
+
+        attack = puzzle(TWO_GATES)
+        move, = self.checked(attack, "PROVEN_KILL_MOVE")["moves"]
+        self.assertEqual((move["move"], move["rule"]), ("A2", "pair-pocket"))
+        self.assertIn("H8 and H7", move["reason"])
+        self.checked(replace(attack, ko=attack.board.point("A2")), "UNRESOLVED")
+        defense = replace(attack, to_play="X")
+        report = self.checked(defense, "PROVEN_MIAI_MOVE")
+        report.update(status="FORCED_CAPTURE", moves=[], capture_certificate={
+            "rule": "paired-pocket", "area": move["eyespace"],
+            "support": move["support_certificate_before_move"], "pairs": move["pairs"],
+        })
+        with self.assertRaises(ValueError):
+            verify_bundle(report, expected=defense)
+
+    def test_race_proof_needs_outside_liberties_and_unspoiled_pairs(self):
+        from test_sweep_race import matched_race
+
+        for stones in (1, 4, 5):
+            d = matched_race(stones)
+            report = self.checked(d, "PROVEN_KILL_MOVE")
+            move = report["moves"][0]
+            self.assertEqual(move["rule"], "pair-race")
+            self.assertIsNone(move["support_certificate_before_move"])
+            self.assertIn("28 outside liberties", move["reason"])
+            move["pairs"]["D8"] = ["D9", move["move"]]
+            with self.assertRaises(ValueError):
+                verify_bundle(report, expected=d)
+            defense = replace(d, to_play="X")
+            if stones == 5:
+                self.checked(defense, "UNRESOLVED")
+                continue
+            loss = self.checked(defense, "FORCED_CAPTURE")
+            self.assertEqual(loss["capture_certificate"]["rule"], "paired-race")
+            self.assertIn(f"{21-stones} turns", loss["capture_reason"])
+            loss["capture_certificate"]["area"].pop()
+            with self.assertRaises(ValueError):
+                verify_bundle(loss, expected=defense)
 
     def test_an_adjacent_port_cannot_answer_for_two_points(self):
         for defend in (False, True):

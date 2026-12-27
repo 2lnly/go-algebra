@@ -29,6 +29,36 @@ from go_enclosure import Enclosure, reachable, small, sweep_points
 
 
 @lru_cache(maxsize=128)
+def race_zone(diagram: Diagram, defender_first: bool = False) -> Enclosure | None:
+    """Check the wall's outside liberties, turn, boundary and repetition history.
+
+    The caller must still prove that the interior can be swept within the
+    area budget and check the opening against the current ko restriction.
+    """
+    if not diagram.target:
+        return None
+    board, target = diagram.board, target_chain(diagram)
+    if defender_first != (diagram.to_play == target.color):
+        return None
+    area = reachable(board, target)
+    attacker = "O" if target.color == "X" else "X"
+    boundary = board.boundary(target.stones | area)
+    if not boundary or any(board.cells[p] != attacker for p in boundary):
+        return None
+
+    wall = [chain for chain in board.chains() if chain.stones & boundary]
+    budget = len(area) if defender_first else len(area) - 1
+    if any(len(chain.liberties - area) <= budget for chain in wall):
+        return None
+    attack = replace(diagram, to_play=attacker, ko=None) if defender_first else diagram
+    if not history_clear(attack, area):
+        return None
+
+    ports = area & frozenset().union(*(chain.liberties for chain in wall))
+    return Enclosure(area, ports) if ports else None
+
+
+@lru_cache(maxsize=128)
 def race_sweep(
     diagram: Diagram, defender_first: bool = False,
 ) -> tuple[frozenset[int], frozenset[int]]:
@@ -37,29 +67,11 @@ def race_sweep(
     On the defender's turn a nonempty port set certifies forced capture.
     The proof then needs a small interior before any attacking move.
     """
-    if not diagram.target:
-        return frozenset(), frozenset()
-    board, target = diagram.board, target_chain(diagram)
-    area = reachable(board, target)
-    failed = area, frozenset()
-    if defender_first != (diagram.to_play == target.color):
-        return failed
-    attacker = "O" if target.color == "X" else "X"
-    boundary = board.boundary(target.stones | area)
-    if not boundary or any(board.cells[p] != attacker for p in boundary):
-        return failed
-
-    wall = [chain for chain in board.chains() if chain.stones & boundary]
-    budget = len(area) if defender_first else len(area) - 1
-    if any(len(chain.liberties - area) <= budget for chain in wall):
-        return failed
-    attack = replace(diagram, to_play=attacker, ko=None) if defender_first else diagram
-    if not history_clear(attack, area):
-        return failed
-
-    ports = area & frozenset().union(*(chain.liberties for chain in wall))
-    zone = Enclosure(area, ports)
+    zone = race_zone(diagram, defender_first)
+    if zone is None:
+        area = reachable(diagram.board, target_chain(diagram)) if diagram.target else frozenset()
+        return area, frozenset()
     if defender_first:
-        return (area, ports) if small(board, zone.inside) else failed
-    moves = sweep_points(board, zone)
-    return area, moves if diagram.ko is None else moves - {diagram.ko}
+        return zone.area, zone.ports if small(diagram.board, zone.inside) else frozenset()
+    moves = sweep_points(diagram.board, zone)
+    return zone.area, moves if diagram.ko is None else moves - {diagram.ko}

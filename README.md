@@ -1,6 +1,6 @@
 # Go Algebra Lab
 
-Version 0.37.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.38.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 Find a move to live or kill in Go using geometry, graph theory and
 symmetry. The solver checks each proposed opening on its own.
@@ -21,6 +21,11 @@ With one opposing stone already inside and the defender to move, the
 solver finds a verified defense for every placement in rectangles
 with both sides from 3 to 23. Try [Diagonal answer](examples/diagonal_answer.txt).
 White C4 leaves Black D3 in the 4×4 space.
+
+For **two intruders in a 4×4 chamber**, Black has a verified defense
+in all 120 placements under the same assumptions. Try [Adjacent
+centers](examples/adjacent_centers.txt) to see how the two central
+vacancies give Black a choice of openings.
 
 ## Run it
 
@@ -226,7 +231,7 @@ python3 audit_intrusions.py --max-side 23 --jobs 4
 
 GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
 and 3.13 for pushes and pull requests. The project uses only Python's standard
-library. The 166 authored regression cases cover 1328 checks under all eight
+library. The 168 authored regression cases cover 1344 checks under all eight
 symmetries. They measure performance on these specific positions, including
 expected refusals. They cannot estimate accuracy on arbitrary tsumego.
 
@@ -285,6 +290,22 @@ unresolved position. The default command checks sides up to seven,
 and GitHub Actions checks through eleven.
 
 ### Several invaders
+
+The [4×4 tests](test_bridge.py) put two or three opposing stones
+inside a single defending wall, with the defender to play and no
+ko or history. Each diagram is a separate starting position.
+
+| Result | Two invaders | Three invaders |
+| --- | ---: | ---: |
+| Four gates | 102 | 160 |
+| [Diagonal](DIAGONAL.md) | 2 | 84 |
+| [Side connection](FLANK.md) | 12 | 48 |
+| [Central bridge](BRIDGE.md) | 4 | 40 |
+| Unresolved | 0 | 228 |
+| **Total** | **120** | **560** |
+
+The table counts the first successful rule for each diagram. An
+unresolved result gives no conclusion about whether the target lives.
 
 In [Blocked diagonal](examples/blocked_diagonal.txt), White already
 occupies C4 and D3. Black can play **D4 or C3**. The [diagonal
@@ -478,6 +499,7 @@ must differ from the input and from one another.
 | `PROVEN_PAIR_MOVE` | After the opening secure one point in each of the [eye_pairs](EYE_PAIRS.md). Answer a move in an untouched pair by taking its mate. |
 | `PROVEN_DIAGONAL_MOVE` | Keep the reserve pair available while following the [diagonal proof](DIAGONAL.md) oriented by the three corners in `frame`. |
 | `PROVEN_FLANK_MOVE` | Connect on the preferred side if free. The [side defense](FLANK.md) gives the two sets of points to secure. |
+| `PROVEN_BRIDGE_MOVE` | Use either free connection. The [bridge argument](BRIDGE.md) gives a pair and a triple or a way to close the upper edge. |
 | `PROVEN_RECTANGLE_MOVE` | The three corners in `frame` orient the [rectangle strategy](RECTANGLES.md). Further friendly moves are required. |
 | `PROVEN_KILL_MOVE` | The move captures the target or a structural rule proves that capture can be forced. |
 | `TARGET_ALREADY_ALIVE` | A current structural certificate proves pass-life. |

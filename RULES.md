@@ -289,6 +289,14 @@ opposing turns can leave at most one of two sets with a single choice.
 Using both turns on the smaller set instead frees a central connection.
 The full argument checks the other anchor and every eye boundary.
 
+### A bridge across two central points
+
+With two adjacent central vacancies in a 4×4 square, the
+[bridge argument](BRIDGE.md) needs seven additional free points
+along the wall. Each connection supplies a pair and a disjoint
+triple. Attacks exhausting the pair leave the other central
+vacancy and two ways to close the upper edge free.
+
 ### Making eyes along strips
 
 Let `e₁…eₙ` be consecutive points in a straight line. All must be

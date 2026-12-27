@@ -17,7 +17,7 @@ from go_strip import Plan as StripPlan
 from go_rectangle import Frame
 from go_twin import Links
 
-VERSION = "0.37.0"
+VERSION = "0.38.0"
 MIAI_RULES = frozenset({"miai-connect", "miai-split", "miai-separator"})
 PAIR_RULES = frozenset({"pair-wall", "pair-pocket", "pair-race", "pair-private"})
 PAIRED_RULES = frozenset({"paired-wall", "paired-pocket", "paired-race", "paired-private"})
@@ -32,6 +32,7 @@ STRATEGY_STATUS = {
     "pair-life": "PROVEN_PAIR_MOVE",
     "diagonal-life": "PROVEN_DIAGONAL_MOVE",
     "flank-life": "PROVEN_FLANK_MOVE",
+    "bridge-life": "PROVEN_BRIDGE_MOVE",
 }
 
 
@@ -681,24 +682,21 @@ def verify_move_proof(diagram: Diagram, proof: MoveProof) -> bool:
         if proof.strips and proof.rule != "strip-life":
             return False
         if proof.frame is not None and proof.rule not in {
-            "rectangle-life", "rectangle-response", "three-sides", "diagonal-life", "flank-life",
+            "rectangle-life", "rectangle-response", "three-sides", "diagonal-life", "flank-life", "bridge-life",
         }:
             return False
         if proof.links and proof.rule != "pair-life":
             return False
         after = play_once(diagram, proof.move)
-        if proof.rule == "flank-life":
-            from go_flank import verify_flank
-
-            return (proof.goal == "live" and proof.life is None and proof.support is None
-                    and not proof.eyespace and proof.frame is not None
-                    and verify_flank(diagram, proof.move, proof.frame))
-        if proof.rule == "diagonal-life":
+        if proof.rule in {"diagonal-life", "flank-life", "bridge-life"}:
             from go_diagonal import verify_diagonal
+            from go_flank import verify_bridge, verify_flank
 
+            check = {"diagonal-life": verify_diagonal, "flank-life": verify_flank,
+                     "bridge-life": verify_bridge}[proof.rule]
             return (proof.goal == "live" and proof.life is None and proof.support is None
                     and not proof.eyespace and proof.frame is not None
-                    and verify_diagonal(diagram, proof.move, proof.frame))
+                    and check(diagram, proof.move, proof.frame))
         if proof.rule == "three-sides":
             from go_three_sides import verify_sides
 
@@ -1132,16 +1130,15 @@ def find_moves(diagram: Diagram) -> Recommendation:
             result = try_fallback(diagram, result, four_gate_proofs(diagram, occupied=True))
         if not result.moves and any(len(r) == 16 for r in regions):
             from go_diagonal import plans as diagonal_plans
+            from go_flank import bridge_plans, plans as flank_plans
 
-            diagonals = [MoveProof("diagonal-life", p, goal, frame=frame)
-                         for p, frame in sorted(diagonal_plans(diagram).items())]
-            result = try_fallback(diagram, result, diagonals)
-            if not result.moves:
-                from go_flank import plans as flank_plans
-
-                flanks = [MoveProof("flank-life", p, goal, frame=frame)
-                          for p, frame in sorted(flank_plans(diagram).items())]
-                result = try_fallback(diagram, result, flanks)
+            for rule, generate in (("diagonal-life", diagonal_plans), ("flank-life", flank_plans),
+                                   ("bridge-life", bridge_plans)):
+                proofs = [MoveProof(rule, p, goal, frame=frame)
+                          for p, frame in sorted(generate(diagram).items())]
+                result = try_fallback(diagram, result, proofs)
+                if result.moves:
+                    break
     return result
 
 
@@ -1234,6 +1231,7 @@ def check_candidates(diagram: Diagram, goal: str, candidates: list[MoveProof]) -
 
 
 RULE_REASONS = {
+    "bridge-life": "Either wall connection leaves a two-point set and a three-point set.",
     "flank-life": "Choose the preferred wall connection and protect two sets of closing points.",
     "diagonal-life": "Use the two sides of the diagonal to secure separate eyes.",
     "rectangle-life": "Force an eye along one side. If it spans at least five points, divide it. Otherwise use the remaining walls to make a second eye.",
@@ -1295,10 +1293,10 @@ def private_eye_details(diagram: Diagram, area: frozenset[int], move: int | None
 
 def explain_move(diagram: Diagram, proof: MoveProof) -> str:
     explanation = RULE_REASONS[proof.rule]
-    if proof.rule == "flank-life":
+    if proof.rule in {"flank-life", "bridge-life"}:
         from go_flank import instructions
 
-        return instructions(diagram.board, proof.frame)
+        return instructions(diagram.board, proof.frame, bridge=proof.rule == "bridge-life")
     if proof.rule == "diagonal-life":
         from go_diagonal import formation
         from go_rectangle import rows
@@ -1570,6 +1568,8 @@ def print_moves(diagram: Diagram, report: dict | None = None) -> None:
                 doc = "DIAGONAL.md"
             if proof["rule"] == "flank-life":
                 doc = "FLANK.md"
+            if proof["rule"] == "bridge-life":
+                doc = "BRIDGE.md"
             print(f"    From {origin} toward {end}, across to {across}. See {doc}.")
         if proof["rule"] in MIAI_RULES:
             print("    Response points · " + ", ".join(proof["eyespace"]))

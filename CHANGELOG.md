@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.38.0
+
+- Use two adjacent central vacancies to bridge a 4×4 square.
+  All 120 ways to place two invaders now have a verified defense
+  when the enclosing chain moves first.
+- Check all 560 starting positions with three invaders. The
+  solver finds a defense in 332 and leaves 228 unresolved.
+- Verify 896 bridge openings across 656 distinct placements,
+  including the seven invaders in Central bridge.
+
 ## 0.37.0
 
 - Use a preferred connection for side invasions. Resolve twelve

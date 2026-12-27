@@ -12,6 +12,7 @@ const rules = {
   "strip-life": "Force an eye along the edge",
   "diagonal-life": "Connect across the diagonal",
   "flank-life": "Connect along the side",
+  "bridge-life": "Bridge two adjacent centers",
   "rectangle-life": "Two eyes inside a rectangle",
   "rectangle-response": "Make two eyes after an invasion",
   "three-sides": "Build two eyes along three sides",
@@ -638,9 +639,11 @@ $("show-ring").onchange = () => {
 
 function renderFlank(flank) {
   const options = $("flank-options");
+  $("flank-proof").href = "https://github.com/2lnly/go-algebra/blob/main/" +
+    (flank.bridge ? "BRIDGE.md" : "FLANK.md");
   options.replaceChildren();
   flank.routes.forEach((route, i) => {
-    const b = node("button", (i ? "If blocked · " : "First · ") + route.anchor);
+    const b = node("button", (flank.bridge ? "" : i ? "If blocked · " : "First · ") + route.anchor);
     b.dataset.flank = route.anchor;
     press(b, i === diagonalIndex);
     b.onclick = () => {

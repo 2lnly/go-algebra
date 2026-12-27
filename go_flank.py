@@ -1,8 +1,8 @@
-"""An asymmetric 4x4 defense with a preferred wall connection.
+"""Two asymmetric 4x4 defenses with a choice of wall connections.
 
-Labels match DIAGONAL.md. The only optional enemy locations are
-a,d,e,h,j. The eleven vacant points give fifteen ways to close the eyes. FLANK.md
-proves which choices remain free by counting outside interference.
+Labels match DIAGONAL.md. The side defense in FLANK.md requires
+eleven vacancies. The bridge in BRIDGE.md needs nine, including
+two adjacent central points, and gives equal weight to both anchors.
 The recognizer only checks the original board and its symmetries.
 """
 
@@ -15,6 +15,7 @@ from go_first_attack import rotations
 from go_rectangle import Frame, rows
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from go_algebra import Board, Diagram
 
 
@@ -30,16 +31,32 @@ def verify_flank(diagram: Diagram, move: int, frame: Frame) -> bool:
     return all(diagram.board.cells[points[k]] == "." for k in "bcPfgiQklmn")
 
 
-def plans(diagram: Diagram) -> dict[int, Frame]:
-    """Two distinct hands for each of the four central openings."""
+def verify_bridge(diagram: Diagram, move: int, frame: Frame) -> bool:
+    grid = checked_square(diagram, move, frame)
+    if grid is None:
+        return False
+    points = labels(grid)
+    return all(diagram.board.cells[points[k]] == "." for k in "bcePfghjl")
+
+
+def _plans(diagram: Diagram, check: Callable[[Diagram, int, Frame], bool]) -> dict[int, Frame]:
+    """Two reflections for each of the four central openings."""
     result = {}
     for base in squares(diagram):
         origin, end, across = base
         for frame in rotations(base) + rotations((origin, across, end)):
             move = rows(diagram.board, frame)[1][2]
-            if move not in result and verify_flank(diagram, move, frame):
+            if move not in result and check(diagram, move, frame):
                 result[move] = frame
     return result
+
+
+def plans(diagram: Diagram) -> dict[int, Frame]:
+    return _plans(diagram, verify_flank)
+
+
+def bridge_plans(diagram: Diagram) -> dict[int, Frame]:
+    return _plans(diagram, verify_bridge)
 
 
 def guide(board: Board, frame: Frame) -> dict:
@@ -72,8 +89,29 @@ def guide(board: Board, frame: Frame) -> dict:
     }
 
 
-def instructions(board: Board, frame: Frame) -> str:
-    options = guide(board, frame)
+def bridge_guide(board: Board, frame: Frame) -> dict:
+    names = {key: board.coord(p) for key, p in labels(rows(board, frame)).items()}
+    routes = []
+    for anchor, a, b in ("cgj", "gcb"):
+        routes.append({
+            "anchor": names[anchor],
+            "first": [names[a], names[b]],
+            "second": [names[k] for k in "Phl"],
+            "note": (
+                "Secure one of {left} or {right} and one of {P}, {h} or {l}. "
+                "If a set has only one point left, take it first. "
+                "If both {left} and {right} are blocked, take {P} and then either {e} or {h}."
+            ).format(left=names[a], right=names[b], **names),
+        })
+    return {
+        "start": "Connect at either {c} or {g}. The two ways to close depend on this choice.".format(**names),
+        "routes": routes,
+        "bridge": True,
+    }
+
+
+def instructions(board: Board, frame: Frame, *, bridge: bool = False) -> str:
+    options = bridge_guide(board, frame) if bridge else guide(board, frame)
     return options["start"] + " " + " ".join(
         f"After {route['anchor']}, " + route["note"][0].lower() + route["note"][1:]
         for route in options["routes"]

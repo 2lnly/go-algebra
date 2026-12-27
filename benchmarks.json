@@ -1,6 +1,8 @@
 {
   "description": "Authored structural regressions, not a representative tsumego strength benchmark.",
   "cases": [
+    {"id":"adjacent-centers","file":"examples/adjacent_centers.txt","target":"A6","turn":"X","status":"PROVEN_BRIDGE_MOVE","moves":["C4","D4"]},
+    {"id":"central-bridge","file":"examples/central_bridge.txt","target":"A6","turn":"X","status":"PROVEN_BRIDGE_MOVE","moves":["D4"]},
     {"id":"occupied-flank","file":"examples/occupied_flank.txt","target":"A6","turn":"X","status":"PROVEN_FLANK_MOVE","moves":["D4"]},
     {"id":"side-pair","file":"examples/side_pair.txt","target":"A6","turn":"X","status":"PROVEN_FLANK_MOVE","moves":["D4","D3"]},
     {"id":"level-pair","file":"examples/level_pair.txt","target":"A6","turn":"X","status":"PROVEN_FLANK_MOVE","moves":["C4","D4"]},

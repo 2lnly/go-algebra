@@ -27,7 +27,7 @@ def _expected(height: int, width: int, turn: str) -> tuple[str, int]:
     """Expected result category and number of distinct recommended moves."""
     short, long = sorted((height, width))
     if turn == "O":
-        if (short == 1 and long >= 4) or (short == 2 and long >= 3):
+        if short >= 3 or (short == 1 and long >= 4) or (short == 2 and long >= 3):
             return "FORCED_LIFE", 0
         return {
             (1, 1): ("PROVEN_KILL_MOVE", 1),
@@ -76,7 +76,7 @@ def _audit_turn(max_side: int, turn: str) -> dict:
     solves = transported = claims = 0
     for height in range(1, max_side + 1):
         for width in range(1, height + 1):
-            if turn == "O" and width > 2:
+            if turn == "O" and width > 2 and height > 4:
                 continue
             diagram = chamber(height, width, turn)
             result = engine.find_moves(diagram)
@@ -102,7 +102,7 @@ def _audit_turn(max_side: int, turn: str) -> dict:
 
 
 def audit(max_side: int = 23) -> dict:
-    """Check all defender-first rectangles and attacker-first widths one and two."""
+    """Include attacker-first strips and rectangles fitting a four-point square."""
     if type(max_side) is not int or not 1 <= max_side <= 23:
         raise ValueError("Use a maximum side length from 1 to 23.")
     return dict(max_side=max_side, defender_first=_audit_turn(max_side, "X"),
@@ -125,7 +125,7 @@ def main() -> int:
         return 0
     print(f"Rectangle audit passed up to {args.max_side}×{args.max_side}.")
     for field, label in (("defender_first", "Defender first"),
-                         ("attacker_first", "Attacker first, short side up to two")):
+                         ("attacker_first", "Attacker first, strips and rectangles up to 4×4")):
         totals = report[field]
         print(f"{label} · {totals['rectangles']} rectangles · {totals['solves']} solves · "
               f"{totals['transported']} transposes · {totals['verified_claims']} verified claims")

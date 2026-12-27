@@ -347,6 +347,39 @@ In `safe_six.txt` the defender can choose B3 or C3. After B3 the
 finishes are C4, C3 and C2. After C3 they are B4, B3 and B2. The
 attacker cannot fill all three before the defender chooses a finish.
 
+### Blocking sets
+
+A second proof of `FORCED_LIFE` works with a family of three-gate
+or four-gate certificates. Require at least two target liberties.
+Every point in a plan, including its first response, must pass the
+prior-history test for the defender. The attacker's ko restriction
+does not constrain the defender's next turn.
+
+Associate a set of blocking points to each choice. A finish is blocked
+by its own point. A parent requiring at least `k` of its `n` choices
+is blocked by its own point or any point belonging to **more than
+`n − k` distinct child sets**. Count each point once per child even
+when it occurs in several rows beneath that child. This is a sum of
+incidence vectors followed by a threshold. For the whole family only
+one intact plan is needed, so the final test is whether the intersection
+of all the opening sets is empty.
+
+One attack cannot capture T and occupies at most one point. The
+intersection test guarantees an intact plan. Remove the first attack
+from the table throughout. For three gates skip rows with fewer than
+three finishes. For four gates discard anchors with fewer than four
+finishes, then neighbors with fewer than three anchors left. Either
+way, at least two choices remain after the plan's first response.
+Use the ordinary gate proof on those surviving choices. The one extra
+intruder does not change the closure argument for an initially empty
+pocket. No attack positions are constructed to compute these sets.
+
+For the 4×4 chamber `square_sixteen.txt`, each central defensive
+response is blocked by itself and its two adjacent central neighbors.
+No point is in every set. An initial attack at C4 leaves the plan
+starting at D3. The same construction can fail on a nearby shape.
+The 3×5 example has just one certified opening, so it cannot pass.
+
 ## Immediate capture
 
 For `last-liberty` the attacker plays the only point in `L(T)`. The verifier

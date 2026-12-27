@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.24.0
+
+- Count which first attacks can spoil a separator proof. An empty
+  intersection of blocking sets certifies a family of defenses.
+- Show how a selected point affects all options in the editor without
+  playing a stone. Recompute each blocking set when checking a proof.
+- Cover 3×3, 3×4, 4×3 and 4×4 rectangles with either player moving first.
+
 ## 0.23.0
 
 - Add `FORCED_LIFE` for positions where the defender needs to respond

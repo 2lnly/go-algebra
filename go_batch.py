@@ -52,7 +52,9 @@ def _transport(result: Recommendation, size: int, symmetry: int, swap: bool) -> 
                           pairs=engine.transform_assignments(capture.pairs, mapping),
                           support=certificate(engine.transform_certificate(capture.support, size, symmetry)))
     responses = engine.transform_assignments(result.replies, engine.permutation(size, symmetry))
-    return Recommendation(result.status, result.goal, moves, notes=(note,), capture=capture, replies=responses)
+    plans = tuple(sorted(map(move, result.defenses), key=lambda proof: proof.move))
+    return Recommendation(result.status, result.goal, moves, notes=(note,), capture=capture,
+                          replies=responses, defenses=plans)
 
 
 def puzzle_files(directory: Path) -> list[Path]:
@@ -155,6 +157,8 @@ def print_batch(batch: dict) -> None:
         labels = []
         if report.get("reply_certificate"):
             labels.append("Defender can respond at " + " or ".join(report["reply_certificate"]))
+        for plan in report.get("defense_plans", []):
+            labels.append(f"Defend at {plan['response']} unless blocked by {'/'.join(plan['blocked_by'])}")
         for proof in report["moves"]:
             label = proof["move"]
             if proof["rule"] in engine.MIAI_RULES:

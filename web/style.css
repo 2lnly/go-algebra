@@ -85,6 +85,11 @@ select { max-width: 100%; padding: 6px; background: none; font: bold 25px Georgi
 #show-ring { width: 16px; height: 16px; margin: 0; accent-color: var(--green) }
 .mark.ring-point { width: 27%; height: 27%; border-radius: 50%; background: #126453; border: 1px solid #f2fff7 }
 #rectangle-map p, #rectangle-map a { font-size: 13px; line-height: 1.55; margin-bottom: 8px }
+#plan-map { border-radius: 12px; padding: 14px; margin-top: 15px; background: #f0f3ed }
+#plan-map label, #plan-map p { font-size: 13px }
+#plan-map select { padding: 7px; font: inherit; font-size: 14px; margin: 5px 0 8px 6px; width: auto; max-width: 100% }
+#plans { width: fit-content; flex-wrap: wrap; margin-bottom: 8px }
+.point.blocker::after { content: ""; position: absolute; width: 70%; height: 70%; border-radius: 50%; border: 2px solid #973e1b; pointer-events: none }
 #rectangle-map a { color: var(--green); text-decoration: underline; text-underline-offset: 3px }
 #strip-options { width: fit-content; flex-wrap: wrap }
 #strip-map p { margin: 10px 0; font-size: 13px }

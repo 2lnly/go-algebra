@@ -16,7 +16,7 @@ from pathlib import Path
 from go_strip import Plan as StripPlan
 from go_rectangle import Frame
 
-VERSION = "0.23.0"
+VERSION = "0.24.0"
 MIAI_RULES = frozenset({"miai-connect", "miai-split", "miai-separator"})
 PAIR_RULES = frozenset({"pair-wall", "pair-pocket", "pair-race"})
 PAIRED_RULES = frozenset({"paired-wall", "paired-pocket", "paired-race"})
@@ -430,6 +430,7 @@ class Recommendation:
     symmetry_reused: int = 0
     capture: CaptureProof | None = None
     replies: Assignments = ()
+    defenses: tuple[MoveProof, ...] = ()
 
 
 def transform_certificate(source: Certificate | None, size: int, symmetry: int) -> Certificate | None:
@@ -990,6 +991,11 @@ def find_moves(diagram: Diagram) -> Recommendation:
             rows = tuple(sorted(replies(diagram).items()))
             if rows and verify_replies(diagram, rows):
                 return replace(result, status="FORCED_LIFE", replies=rows, rejected=(), notes=())
+            from go_resilient import resilient_plans, verify_resilience
+
+            plans = resilient_plans(diagram)
+            if plans and verify_resilience(diagram, plans):
+                return replace(result, status="FORCED_LIFE", defenses=plans, rejected=(), notes=())
     if goal == "live" and not result.moves:
         from go_double_cut import double_cuts
         from go_eye_miai import split_candidates
@@ -1241,6 +1247,20 @@ def move_report(diagram: Diagram, recommendation: Recommendation | None = None) 
     def pairs_json(pairs: Assignments) -> dict:
         return {"pairs": {board.coord(p): coordinates(ports) for p, ports in pairs}} if pairs else {}
 
+    def gate_options(proof: MoveProof) -> dict:
+        if proof.finishes:
+            return {"finishes": {board.coord(p): coordinates(group) for p, group in proof.finishes}}
+        if proof.anchors:
+            return {"anchors": {board.coord(y): {board.coord(a): coordinates(zs) for a, zs in rows}
+                                for y, rows in proof.anchors}}
+        return {}
+
+    def defensive_plan(proof: MoveProof) -> dict:
+        from go_resilient import failures
+
+        return {"response": board.coord(proof.move), "blocked_by": coordinates(failures(proof)),
+                **gate_options(proof)}
+
     capture = recommendation.capture
     capture_reason = CAPTURE_REASONS[capture.rule] if capture else None
     if capture and capture.rule in {"paired-pocket", "paired-race"}:
@@ -1261,6 +1281,8 @@ def move_report(diagram: Diagram, recommendation: Recommendation | None = None) 
         "target": coordinates(diagram.target),
         **({"reply_certificate": {board.coord(y): coordinates(zs) for y, zs in recommendation.replies}}
            if recommendation.replies else {}),
+        **({"defense_plans": [defensive_plan(plan) for plan in recommendation.defenses]}
+           if recommendation.defenses else {}),
         "capture_certificate": {
             "rule": capture.rule, "area": coordinates(capture.area),
             "support": certificate_json(capture.support),
@@ -1287,10 +1309,7 @@ def move_report(diagram: Diagram, recommendation: Recommendation | None = None) 
                 "life_certificate_after_move": certificate_json(proof.life),
                 "support_certificate_before_move": certificate_json(proof.support),
                 **pairs_json(proof.pairs),
-                **({"finishes": {board.coord(p): coordinates(group) for p, group in proof.finishes}}
-                   if proof.finishes else {}),
-                **({"anchors": {board.coord(y): {board.coord(a): coordinates(zs) for a, zs in rows}
-                                for y, rows in proof.anchors}} if proof.anchors else {}),
+                **gate_options(proof),
                 **({"strips": [
                     {"edge": [board.coord(p) for p in edge], "backing": [board.coord(p) for p in backing]}
                     for edge, backing in proof.strips
@@ -1303,6 +1322,24 @@ def move_report(diagram: Diagram, recommendation: Recommendation | None = None) 
         "notes": list(recommendation.notes),
         "unresolved_means": "No applicable verified rule, not a proof that the objective is impossible.",
     }
+
+
+DEFENSE_GUIDE = (
+    "Choose a plan the first attack does not block. Remove that point everywhere in its table. "
+    "For three gates, skip rows with fewer than three finishes. For four gates, skip anchors "
+    "with fewer than four finishes, then neighbors with fewer than three remaining anchors. "
+    "On each later turn choose a free point from the remaining options."
+)
+
+
+def plan_instructions(plan: dict) -> list[str]:
+    lines = [f"Respond at {plan['response']} unless the attack is at {' or '.join(plan['blocked_by'])}."]
+    for gate, options in plan.get("finishes", {}).items():
+        lines.append(f"Then take {gate} and finish at {' or '.join(options)}.")
+    for neighbor, anchors in plan.get("anchors", {}).items():
+        for anchor, options in anchors.items():
+            lines.append(f"Then take {neighbor}, connect at {anchor} and finish at {' or '.join(options)}.")
+    return lines
 
 
 def print_moves(diagram: Diagram, report: dict | None = None) -> None:
@@ -1319,6 +1356,11 @@ def print_moves(diagram: Diagram, report: dict | None = None) -> None:
         for point, finishes in report["reply_certificate"].items():
             extra = " then finish at " + " or ".join(finishes) if finishes else " to secure two eyes"
             print(f"    Respond at {point}{extra}.")
+    if report.get("defense_plans"):
+        print("  No forced kill. " + DEFENSE_GUIDE)
+        for plan in report["defense_plans"]:
+            for line in plan_instructions(plan):
+                print("    " + line)
     for proof in report["moves"]:
         print(f"  Play {proof['move']} [{proof['rule']}]")
         print(f"    {proof['reason']}")

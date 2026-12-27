@@ -80,6 +80,23 @@ function index(name) {
   return [puzzle.rows.length - Number(name.slice(1)), columns.indexOf(name[0])];
 }
 
+// Restrict a table by one point supplied by the reader. No stones are played.
+function planRows(plan, attack) {
+  const keep = (table, required) => Object.fromEntries(Object.entries(table)
+    .map(([p, options]) => [p, options.filter(q => q !== attack)])
+    .filter(([p, options]) => p !== attack && options.length >= required));
+  if (plan.finishes) return {...plan, finishes:keep(plan.finishes, 3)};
+  const anchors = Object.fromEntries(Object.entries(plan.anchors)
+    .map(([p, table]) => [p, keep(table, 4)])
+    .filter(([p, table]) => p !== attack && Object.keys(table).length >= 3));
+  return {...plan, anchors};
+}
+
+function selectedPlan() {
+  const plan = report?.defense_plans?.[choice];
+  return plan ? planRows(plan, $("interference").value) : null;
+}
+
 function draw() {
   const board = $("board");
   const move = report?.moves[choice]?.move;
@@ -94,10 +111,11 @@ function draw() {
   const prefix = rectangle?.slice(0, length);
   const edge = new Set(prefix?.map(row => row[0]));
   const backing = new Set(prefix?.map(row => row[1]));
-  const anchors = view && report.moves[choice].anchors;
+  const plan = selectedPlan();
+  const anchors = plan?.anchors || (view && report.moves[choice].anchors);
   if (!anchors?.[neighbor]) neighbor = null;
   const defense = report?.reply_certificate;
-  const finishMap = defense || (view && (neighbor ? anchors[neighbor] : report.moves[choice].finishes));
+  const finishMap = defense || (neighbor ? anchors[neighbor] : plan?.finishes || (view && report.moves[choice].finishes));
   if (!finishMap?.[gate]) gate = null;
   const finishes = new Set(gate ? finishMap[gate] : []);
   const pairs = report?.moves[choice]?.pairs || report?.capture_certificate?.pairs;
@@ -107,7 +125,8 @@ function draw() {
   const sweep = new Set(view && ["sweep-wall", "anchor-wall", "sweep-race"].includes(report.moves[choice].rule)
     ? report.moves[choice].eyespace : []);
   const responses = new Set(defense ? Object.keys(defense) : anchors ? Object.keys(neighbor ? finishMap : anchors)
-    : view && (report.status === "PROVEN_MIAI_MOVE" || finishMap) ? report.moves[choice].eyespace : []);
+    : plan ? Object.keys(plan.finishes) :
+    view && (report.status === "PROVEN_MIAI_MOVE" || finishMap) ? report.moves[choice].eyespace : []);
   const active = document.activeElement;
   const focus = active?.classList.contains("point") ? active.dataset.coord : null;
   board.style.setProperty("--n", n);
@@ -128,10 +147,12 @@ function draw() {
     const name = coord(r, c);
     const cell = rows[r][c];
     const button = node("button", "", "point");
+    if (plan?.blocked_by.includes(name)) button.classList.add("blocker");
     button.dataset.coord = name;
     if (cell !== ".") button.append(node("span", "", "stone " + cell));
     let mark = "";
-    if (name === neighbor) mark = "neighbor";
+    if (name === plan?.response) mark = "potential";
+    else if (name === neighbor) mark = "neighbor";
     else if (name === pocket || name === gate) mark = "selected-response";
     else if (finishes.has(name)) mark = "finish";
     else if (name === pairPoint) mark = "enclosure";
@@ -195,13 +216,14 @@ function draw() {
   else if (rectangle) changes.push("Green rings show the first eye. Blue dots show its backing." +
     (length < rectangle.length ? " Close at the diamond or extend at the square." : ""));
   if (pairPoint) changes.push("Blue squares show two routes to the ring at " + pairPoint + ".");
+  if (plan) changes.push("Green marks the defense. Rust rings mark attacks that block this plan.");
   if (neighbor) changes.push("The blue ring marks neighbor " + neighbor + ".");
   if (gate) changes.push("The blue square marks " + gate + (finishes.size
     ? ". Diamonds show its finishing points." : ". This response alone secures two eyes."));
   if (responses.size && !pocket && !gate) changes.push("Blue squares show safe replies.");
   if (view?.captured.some(name => !responses.has(name))) changes.push("Crosses show captures.");
   setText("hint", preview ? "One-move preview. " + changes.join(" ") + " Click to return." :
-    pairPoint || defense ? changes.join(" ") : hints[tool]);
+    pairPoint || defense || plan ? changes.join(" ") : hints[tool]);
 }
 
 function render(message = "") {
@@ -209,11 +231,12 @@ function render(message = "") {
   const move = report?.moves[choice];
   const view = report?.previews[choice];
   const alive = report?.status === "TARGET_ALREADY_ALIVE";
-  const defense = report?.reply_certificate;
+  const plan = selectedPlan();
+  const defense = report?.status === "FORCED_LIFE";
   const lost = report?.status === "FORCED_CAPTURE";
   const miai = report?.status === "PROVEN_MIAI_MOVE";
   const triple = report?.status === "PROVEN_THREE_GATE_MOVE";
-  const four = report?.status === "PROVEN_FOUR_GATE_MOVE";
+  const four = report?.status === "PROVEN_FOUR_GATE_MOVE" || Boolean(plan?.anchors);
   const strips = move?.strips;
   const rectangle = view?.rectangle;
   const verified = Boolean(move || alive || lost || defense);
@@ -264,19 +287,23 @@ function render(message = "") {
     renderRectangle(rectangle);
   }
   if (strips) renderStrip(strips);
+  $("plan-map").hidden = !plan;
+  if (plan) renderPlans(plan);
   $("gate-map").hidden = !move?.finishes && !four && !defense;
-  setText("gate-title", defense ? "Defensive responses" : four ? "Neighbor, anchor and finish" : "Response and finish");
-  setText("gate-instructions", defense ? "Select a response to see whether another play is needed. These are the defender’s options after the attack." : four
+  setText("gate-title", plan ? "After " + plan.response : defense ? "Defensive responses" : four ? "Neighbor, anchor and finish" : "Response and finish");
+  setText("gate-instructions", plan ? (four ? "Choose a free neighbor, then a free anchor, then a free finish in that row." :
+    "Choose an empty point on the left, then a free finish from its row.") :
+    defense ? "Select a response to see whether another play is needed. These are the defender’s options after the attack." : four
     ? "Select a neighbor to see its anchors. Select an anchor to highlight its finishes."
     : "Choose an empty response on your next turn. On the turn after that, use an empty finish from the same row.");
   $("neighbors").hidden = !four;
   $("neighbors").replaceChildren();
-  if (four) for (const y of move.eyespace) {
+  if (four) for (const y of (plan ? Object.keys(plan.anchors) : move.eyespace)) {
     const b = node("button", y);
     b.dataset.neighbor = y;
     press(b, neighbor === y);
     b.onclick = () => {
-      preview = true;
+      preview = !defense;
       neighbor = y === neighbor ? null : y;
       gate = null;
       render();
@@ -284,7 +311,7 @@ function render(message = "") {
     };
     $("neighbors").append(b);
   }
-  const finishMap = defense || (neighbor ? move.anchors[neighbor] : move?.finishes);
+  const finishMap = report?.reply_certificate || (neighbor ? (plan || move).anchors[neighbor] : (plan || move)?.finishes);
   $("gate-rows").replaceChildren();
   if (finishMap) for (const [point, options] of Object.entries(finishMap)) {
     const b = node("button");
@@ -329,6 +356,7 @@ function render(message = "") {
   if (alive) why = "This chain already has enough protected regions to survive even if its owner always passes.";
   if (lost) why = report.capture_reason;
   if (defense) why = "The attack can occupy at most one response point. The defender takes a free one. If its row lists finishes, take a free finish on the following turn.";
+  if (plan) why = "No first attack blocks every plan. Select the attack to remove unavailable rows, then choose a remaining defense.";
   if (!verified) why = "None of the current rules proves a winning move here. The puzzle may still have a solution.";
   setText("why", why);
   const evidence = [];
@@ -385,6 +413,50 @@ function render(message = "") {
   for (const [key, value] of details) stats.append(node("dt", key), node("dd", String(value)));
   setText("notes", [...report.notes, ...report.rejected_candidates].join(" ") || "Full-board edges and no suicide. This result applies only to the marked chain.");
 }
+
+function renderPlans(plan) {
+  const menu = $("interference");
+  if (menu.options.length === 0) {
+    const points = new Set();
+    for (const p of report.defense_plans) {
+      points.add(p.response);
+      for (const [key, table] of Object.entries(p.anchors || {first:p.finishes})) {
+        if (p.anchors) points.add(key);
+        for (const [a, options] of Object.entries(table)) {
+          points.add(a);
+          options.forEach(z => points.add(z));
+        }
+      }
+    }
+    menu.add(new Option("Elsewhere or pass", ""));
+    [...points].sort().forEach(point => menu.add(new Option(point, point)));
+  }
+  const buttons = $("plans");
+  buttons.replaceChildren();
+  report.defense_plans.forEach((option, i) => {
+    const b = node("button", option.response);
+    b.dataset.plan = option.response;
+    b.disabled = option.blocked_by.includes(menu.value);
+    press(b, i === choice);
+    b.onclick = () => {
+      choice = i;
+      neighbor = gate = null;
+      render();
+      buttons.children[i].focus({preventScroll:true});
+    };
+    buttons.append(b);
+  });
+  setText("blocking-set", "Play " + plan.response + " unless the attack is at " + plan.blocked_by.join(" or ") + ".");
+}
+
+$("interference").onchange = () => {
+  const point = $("interference").value;
+  if (report.defense_plans[choice].blocked_by.includes(point)) {
+    choice = report.defense_plans.findIndex(p => !p.blocked_by.includes(point));
+  }
+  neighbor = gate = null;
+  render();
+};
 
 function renderRectangle(grid) {
   const h = grid.length, w = grid[0].length;
@@ -468,6 +540,7 @@ async function change(next, mode = tool) {
   puzzle = next;
   tool = mode;
   const current = ++revision;
+  $("interference").replaceChildren();
   choice = 0;
   stripIndex = 0;
   stripStep = 1;

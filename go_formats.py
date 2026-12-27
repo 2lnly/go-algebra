@@ -16,8 +16,8 @@ from go_rectangle import Frame
 
 from go_algebra import (
     VERSION, AnchorPlans, Assignments, Board, Certificate, Diagram, MoveProof, MIAI_RULES, RULE_REASONS,
-    PAIR_RULES, PAIRED_RULES, STRATEGY_STATUS, StripPlan,
-    capture_rule, play_once, verify_certificate, verify_move_proof,
+    DEFENSE_GUIDE, PAIR_RULES, PAIRED_RULES, STRATEGY_STATUS, StripPlan,
+    capture_rule, plan_instructions, play_once, verify_certificate, verify_move_proof,
 )
 
 SCHEMA = "go-algebra-proof-v1"
@@ -206,6 +206,32 @@ def _validate_witness_fields(diagram: Diagram, proof: MoveProof) -> None:
         raise ValueError("Invalid pre-move support certificate.")
 
 
+def verify_plans(diagram: Diagram, values: object) -> None:
+    from go_resilient import failures, verify_resilience
+
+    board = diagram.board
+    if not isinstance(values, list) or not 2 <= len(values) <= board.cells.count("."):
+        raise ValueError("Expected a family of defensive plans.")
+    plans = []
+    for value in values:
+        if not isinstance(value, dict) or set(value) not in (
+            {"response", "blocked_by", "finishes"}, {"response", "blocked_by", "anchors"}
+        ):
+            raise ValueError("Expected a response, blocking set and gate options.")
+        point = point_from_json(board, value["response"])
+        if "finishes" in value:
+            options = assignments_from_json(board, value["finishes"])
+            plan = MoveProof("three-gates", point, "live", frozenset(dict(options)), finishes=options)
+        else:
+            anchors = anchors_from_json(board, value["anchors"])
+            plan = MoveProof("four-gates", point, "live", frozenset(dict(anchors)), anchors=anchors)
+        if points_from_json(board, value["blocked_by"]) != failures(plan):
+            raise ValueError("Incorrect list of points blocking a defense.")
+        plans.append(plan)
+    if not verify_resilience(diagram, tuple(plans)):
+        raise ValueError("The defensive plans do not cover every first attack.")
+
+
 def verify_bundle(bundle: object, expected: Diagram | None = None) -> dict:
     """Check the submitted claims, optionally bound to an independent puzzle.
 
@@ -238,11 +264,16 @@ def verify_bundle(bundle: object, expected: Diagram | None = None) -> dict:
 
         if moves or goal != "kill" or capture is not None:
             raise ValueError("Forced life requires the attacker to play and no winning attack.")
-        table = assignments_from_json(board, bundle.get("reply_certificate"))
-        if not verify_replies(diagram, table):
-            raise ValueError("The forced life responses failed verification.")
+        if ("reply_certificate" in bundle) == ("defense_plans" in bundle):
+            raise ValueError("Forced life needs exactly one type of defense certificate.")
+        if "defense_plans" in bundle:
+            verify_plans(diagram, bundle["defense_plans"])
+        else:
+            table = assignments_from_json(board, bundle.get("reply_certificate"))
+            if not verify_replies(diagram, table):
+                raise ValueError("The forced life responses failed verification.")
         return {"valid": True, "claims_verified": 1, "message": "Verified life with a response after the attack."}
-    if "reply_certificate" in bundle:
+    if "reply_certificate" in bundle or "defense_plans" in bundle:
         raise ValueError("Only forced life can include a defensive response table.")
     if status == "FORCED_CAPTURE":
         required = {"rule", "area", "support"}
@@ -618,6 +649,10 @@ def export_sgf(diagram: Diagram, report: dict) -> str:
 
     message = report["status"] + ". " + (report.get("capture_reason") or "Target stones are marked.")
     message += pair_instructions(report.get("capture_certificate") or {})
+    if report.get("defense_plans"):
+        message += " " + DEFENSE_GUIDE
+        for plan in report["defense_plans"]:
+            message += " " + " ".join(plan_instructions(plan))
     if report.get("reply_certificate"):
         table = report["reply_certificate"]
         properties += "SQ" + "".join(f"[{coord(board.point(p))}]" for p in table)

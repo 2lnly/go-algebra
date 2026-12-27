@@ -1,6 +1,6 @@
 # Go Algebra Lab
 
-Version 0.23.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.24.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 A mathematical Go life/death rule engine with **no move-sequence search,
 neural networks, training data, or learned evaluations**.
@@ -12,6 +12,11 @@ unsupported positions return `UNRESOLVED`. It also retains static life analysis
 and a symmetry explorer.
 
 ### Beyond seven points
+
+In **Square sixteen**, switch to White and choose C4 under **First
+attack**. The D3 defense is still available. The [blocking sets](RULES.md#blocking-sets)
+show why no single attack spoils every plan. Changing the selection
+filters an existing proof table without playing any stones.
 
 **Two pockets** works on both turns. Black can save the marked chain.
 Switch to White and the editor shows [why there is no forced kill](RULES.md#when-the-attacker-moves-first).
@@ -147,7 +152,7 @@ python3 audit_rectangles.py
 
 GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
 and 3.13 for pushes and pull requests. The project uses only Python's standard
-library. The 104 authored regression cases cover 832 checks under all eight
+library. The 108 authored regression cases cover 864 checks under all eight
 symmetries. They measure performance on these specific positions, including
 expected refusals. They cannot estimate accuracy on arbitrary tsumego.
 
@@ -170,8 +175,9 @@ history. Each fills the rest of a square board with friendly stones.
 The audit solves 276 shapes directly and transposes 253 proofs. It
 verifies 4,380 claims against the independently constructed boards.
 The four losses are 1×1, 1×2, 2×1 and 2×2. A separate attacker-first
-check covers all 88 rectangles with a short side of one or two.
-Six give a killing move and 82 give a forced defense. The audit
+check covers all 88 rectangles with a short side of one or two,
+plus 3×3, 3×4, 4×3 and 4×4. Six give a killing move and 86 give
+a forced defense. The audit
 checks rule coverage and proof consistency. Its expected outcomes
 come from these same mathematical arguments.
 
@@ -347,7 +353,7 @@ must differ from the input and from one another.
 | `PROVEN_RECTANGLE_MOVE` | The three corners in `frame` orient the [rectangle strategy](RECTANGLES.md). Further friendly moves are required. |
 | `PROVEN_KILL_MOVE` | The move captures the target or a structural rule proves that capture can be forced. |
 | `TARGET_ALREADY_ALIVE` | A current structural certificate proves pass-life. |
-| `FORCED_LIFE` | The defender can force life despite the attacker moving first. After the attack, take an empty key in `reply_certificate`. If its list is nonempty, take a free finish from that list on the next turn. |
+| `FORCED_LIFE` | The defender can force life despite the attacker moving first. Use the `reply_certificate` table or choose an unblocked entry in `defense_plans` as described [here](RULES.md#blocking-sets). |
 | `FORCED_CAPTURE` | Even playing first, the target owner cannot prevent capture. The `capture_certificate` records the area, rule and supporting wall. |
 | `UNRESOLVED` | No rule proves a move. The position might still have a solution. |
 

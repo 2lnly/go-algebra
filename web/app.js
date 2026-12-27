@@ -12,6 +12,7 @@ const rules = {
   "strip-life": "Force an eye along the edge",
   "rectangle-life": "Two eyes inside a rectangle",
   "rectangle-response": "Make two eyes after an invasion",
+  "pair-life": "Match liberties to protect two eyes",
   "split-eyespace": "Split the eyespace",
   "connect-to-life": "Connect to a living chain",
   "extend-eye": "Extend the eye",
@@ -41,6 +42,7 @@ let pairPoint = null;
 let gate = null;
 let neighbor = null;
 let stripIndex = 0, stripStep = 1;
+let linkIndex = 0;
 const undo = [];
 
 async function request(path, data) {
@@ -124,6 +126,8 @@ function draw() {
   const ring = rectangle && $("show-ring").checked ? new Set(view.required) : null;
   const prefix = rectangle?.slice(0, length);
   const sector = selectedSector();
+  const links = report?.eye_pairs || (view && report.moves[choice].eye_pairs);
+  const endpoints = new Set(links ? links.flat() : []);
   const edge = new Set(prefix?.map(row => row[0]));
   const backing = new Set(prefix?.map(row => row[1]));
   const plan = selectedPlan();
@@ -166,7 +170,9 @@ function draw() {
     button.dataset.coord = name;
     if (cell !== ".") button.append(node("span", "", "stone " + cell));
     let mark = "";
-    if (name === plan?.response || name === sector?.response) mark = "potential";
+    if (links?.[linkIndex]?.includes(name)) mark = "selected-response";
+    else if (endpoints.has(name)) mark = "ring-point";
+    else if (name === plan?.response || name === sector?.response) mark = "potential";
     else if (sector?.zone.has(name)) mark = "zone";
     else if (name === neighbor) mark = "neighbor";
     else if (name === pocket || name === gate) mark = "selected-response";
@@ -233,6 +239,7 @@ function draw() {
     (length < rectangle.length ? " Close at the diamond or extend at the square." : ""));
   if (pairPoint) changes.push("Blue squares show two routes to the ring at " + pairPoint + ".");
   if (plan) changes.push("Green marks the defense. Rust rings mark attacks that block this plan.");
+  if (links) changes.push("Blue squares mark the selected pair. Green dots mark other pairs.");
   if (sector) changes.push((sector.zone.size ? "Red dots mark possible attacks. " : "") +
     "The green ring marks the defense at " + sector.response + ".");
   if (neighbor) changes.push("The blue ring marks neighbor " + neighbor + ".");
@@ -241,7 +248,7 @@ function draw() {
   if (responses.size && !pocket && !gate) changes.push("Blue squares show safe replies.");
   if (view?.captured.some(name => !responses.has(name))) changes.push("Crosses show captures.");
   setText("hint", preview ? "One-move preview. " + changes.join(" ") + " Click to return." :
-    pairPoint || defense || plan || sector ? changes.join(" ") : hints[tool]);
+    pairPoint || defense || plan || sector || links ? changes.join(" ") : hints[tool]);
 }
 
 function render(message = "") {
@@ -289,6 +296,7 @@ function render(message = "") {
       $("length").value = 1;
       $("show-ring").checked = false;
       choice = i;
+      linkIndex = 0;
       render();
       $("choices").children[i].focus({preventScroll:true});
     };
@@ -312,7 +320,10 @@ function render(message = "") {
   const sectors = report?.rectangle_defense?.sectors;
   $("sector-map").hidden = !sectors;
   if (sectors) renderSectors(sectors);
-  $("gate-map").hidden = !move?.finishes && !four && (!defense || !!sectors);
+  const links = report?.eye_pairs || move?.eye_pairs;
+  $("link-map").hidden = !links;
+  if (links) renderLinks(links);
+  $("gate-map").hidden = !move?.finishes && !four && (!defense || !!sectors || !!links);
   setText("gate-title", plan ? "After " + plan.response : defense ? "Defensive responses" : four ? "Neighbor, anchor and finish" : "Response and finish");
   setText("gate-instructions", plan ? (four ? "Choose a free neighbor, then a free anchor, then a free finish in that row." :
     "Choose an empty point on the left, then a free finish from its row.") :
@@ -380,6 +391,7 @@ function render(message = "") {
   if (lost) why = report.capture_reason;
   if (defense) why = "The attack can occupy at most one response point. The defender takes a free one. If its row lists finishes, take a free finish on the following turn.";
   if (plan) why = "No first attack blocks every plan. Select the attack to remove unavailable rows, then choose a remaining defense.";
+  if (report.eye_pairs) why = "Each pair protects the space inside the chain. Taking one point from each pair guarantees a separate one-point eye and a second protected region.";
   if (sectors) why = "Four zones cover the outer two layers. Select the zone containing the first attack to see a safe opening on the other side.";
   if (!verified) why = "None of the current rules proves a winning move here. The puzzle may still have a solution.";
   setText("why", why);
@@ -435,6 +447,7 @@ function render(message = "") {
   if (move) details.unshift(["Rule", move.rule]);
   if (lost) details.unshift(["Rule", report.capture_certificate.rule]);
   if (sectors) details.unshift(["Rule", "Rectangle defense"]);
+  if (report.eye_pairs) details.unshift(["Rule", "Pairing and 2-SAT"]);
   if (puzzle.ko) details.push(["Forbidden point", puzzle.ko]);
   for (const [key, value] of details) stats.append(node("dt", key), node("dd", String(value)));
   setText("notes", [...report.notes, ...report.rejected_candidates].join(" ") || "Full-board edges and no suicide. This result applies only to the marked chain.");
@@ -483,6 +496,25 @@ $("interference").onchange = () => {
   neighbor = gate = null;
   render();
 };
+
+function renderLinks(links) {
+  const buttons = $("links");
+  buttons.replaceChildren();
+  links.forEach(([a, b], i) => {
+    const button = node("button", a + " ↔ " + b);
+    button.dataset.link = i;
+    press(button, i === linkIndex);
+    button.onclick = () => {
+      linkIndex = i;
+      preview = !report.eye_pairs;
+      render();
+      buttons.children[i].focus({preventScroll:true});
+    };
+    buttons.append(button);
+  });
+  const [a, b] = links[linkIndex];
+  setText("mate-guide", "If attacked at " + a + ", take " + b + ". If attacked at " + b + ", take " + a + ".");
+}
 
 function renderSectors(sectors) {
   const buttons = $("sectors");
@@ -596,6 +628,7 @@ async function change(next, mode = tool) {
   const current = ++revision;
   $("interference").replaceChildren();
   choice = 0;
+  linkIndex = 0;
   stripIndex = 0;
   stripStep = 1;
   $("length").value = 1;

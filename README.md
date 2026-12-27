@@ -1,6 +1,6 @@
 # Go Algebra Lab
 
-Version 0.26.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.27.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 Find a move to live or kill in Go using geometry, graph theory and
 symmetry. The solver checks each proposed opening on its own.
@@ -44,6 +44,8 @@ Mark B3 as a forbidden ko point and just two symmetries remain. Use
 
 | Try this puzzle | What to look for |
 | --- | --- |
+| [Invaded pairs](examples/invaded_pairs.txt) | Black D4 starts a pairing strategy even with White at B4, C4 and C5. |
+| [Nine intruders](examples/nine_intruders.txt) | Six disjoint pairs guarantee two eyes even with White moving first. |
 | [Safe square](examples/safe_square.txt) | White attacks first. Select an attack zone to see Black's defense. |
 | [Corner intruder](examples/corner_intruder.txt) | White is already at G2. Black can start at C7 or B6. |
 | [Side seven](examples/side_7.txt) | Black C7 starts a strip of life in a 21-point space ending at the board edge. |
@@ -180,7 +182,7 @@ python3 audit_rectangles.py
 
 GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
 and 3.13 for pushes and pull requests. The project uses only Python's standard
-library. The 117 authored regression cases cover 936 checks under all eight
+library. The 121 authored regression cases cover 968 checks under all eight
 symmetries. They measure performance on these specific positions, including
 expected refusals. They cannot estimate accuracy on arbitrary tsumego.
 
@@ -203,9 +205,9 @@ history. Each fills the rest of a square board with friendly stones.
 The audit solves 276 shapes directly and transposes 253 proofs. It
 verifies 4,380 claims against the independently constructed boards.
 The four losses are 1×1, 1×2, 2×1 and 2×2. A separate attacker-first
-check covers **416** rectangles. These include all 88 with a short
-side of one or two, 3×3, 3×4, 4×3, 4×4 and all 324 with both sides
-at least six. Six give a killing move and 410 give a forced defense.
+check covers **454** rectangles. These include every rectangle with a
+short side of one, two or three, 4×4 and all 324 with both sides
+at least six. Six give a killing move and 448 give a forced defense.
 The audit
 checks rule coverage and proof consistency. Its expected outcomes
 come from these same mathematical arguments.
@@ -220,7 +222,7 @@ counts include diagrams without a reconstructed legal game history.
 | Size | All grids | Valid setups | Marked inputs | Distinct up to symmetry and color | Unresolved inputs |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 2×2 | 81 | 57 | 176 | 16 | 16 |
-| 3×3 | 19,683 | 12,675 | 78,244 | 5,216 | 44,584 |
+| 3×3 | 19,683 | 12,675 | 78,244 | 5,216 | 44,520 |
 
 The audit checks every submitted proof and compares the solver's results
 across each orbit. It also counts orbits independently by Burnside's lemma
@@ -379,10 +381,11 @@ must differ from the input and from one another.
 | `PROVEN_THREE_GATE_MOVE` | Two further friendly plays guarantee life. Choose an empty key from `finishes` on the next turn. Take an empty point from that key's list on the following turn. |
 | `PROVEN_FOUR_GATE_MOVE` | Three further friendly plays guarantee life. In `anchors`, take a free neighbor, then a free anchor under that neighbor, then a free finish in that row. |
 | `PROVEN_STRIP_MOVE` | Follow the ordered rows in `strips` to make one or two eyes. The number of required plays depends on which closing points get blocked. |
+| `PROVEN_PAIR_MOVE` | After the opening secure one point in each of the [eye_pairs](EYE_PAIRS.md). Answer a move in an untouched pair by taking its mate. |
 | `PROVEN_RECTANGLE_MOVE` | The three corners in `frame` orient the [rectangle strategy](RECTANGLES.md). Further friendly moves are required. |
 | `PROVEN_KILL_MOVE` | The move captures the target or a structural rule proves that capture can be forced. |
 | `TARGET_ALREADY_ALIVE` | A current structural certificate proves pass-life. |
-| `FORCED_LIFE` | The defender can force life despite the attacker moving first. Use the `reply_certificate` table, an unblocked entry in [defense_plans](RULES.md#blocking-sets), or the attack zones in [rectangle_defense](FIRST_ATTACK.md). |
+| `FORCED_LIFE` | The defender can force life despite the attacker moving first. Use the `reply_certificate` table, an unblocked entry in [defense_plans](RULES.md#blocking-sets), the [eye_pairs](EYE_PAIRS.md), or the attack zones in [rectangle_defense](FIRST_ATTACK.md). |
 | `FORCED_CAPTURE` | Even playing first, the target owner cannot prevent capture. The `capture_certificate` records the area, rule and supporting wall. |
 | `UNRESOLVED` | No rule proves a move. The position might still have a solution. |
 

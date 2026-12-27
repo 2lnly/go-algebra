@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.27.0
+
+- Match liberties to cover irregular chambers. Use a 2-SAT implication
+  graph to prove that every selection of one point per pair isolates
+  a separate eye. The proof permits enemy stones inside the chamber.
+- Certify all three-wide empty rectangles with either player starting.
+  Find D4 in Invaded pairs and prove life in Nine intruders.
+- Mark mates in the editor and SGF. Check the pairings against their
+  original board, including history, when reading a proof.
+- Resolve 64 more marked starting positions on the 3×3 board.
+
 ## 0.26.0
 
 - Prove that one arbitrary attack cannot kill the surrounding chain

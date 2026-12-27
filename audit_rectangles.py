@@ -3,7 +3,7 @@
 Solve each unordered pair of side lengths once per turn. Transpose its
 witnesses to check the other orientation against a freshly built board.
 The expected categories describe the current rule set and its priorities.
-Check both turns on strips up to two points wide, rooms up to 4×4, and
+Check both turns on strips up to three points wide, rooms up to 4×4, and
 rooms with both sides at least six. Other sizes are checked defender first.
 """
 
@@ -58,7 +58,7 @@ def _expected(height: int, width: int, turn: str) -> tuple[str, int]:
 def _attacker_case(height: int, width: int) -> bool:
     """Sizes with a known result when the opponent of the marked chain starts."""
     short, long = sorted((height, width))
-    return short <= 2 or long <= 4 or short >= 6
+    return short <= 3 or long <= 4 or short >= 6
 
 
 def _check(height: int, width: int, diagram: engine.Diagram, result: engine.Recommendation) -> int:
@@ -133,7 +133,7 @@ def main() -> int:
         return 0
     print(f"Rectangle audit passed up to {args.max_side}×{args.max_side}.")
     for field, label in (("defender_first", "Defender first"),
-                         ("attacker_first", "Attacker first, widths 1–2, up to 4×4, or both sides ≥6")):
+                         ("attacker_first", "Attacker first, widths 1–3, up to 4×4, or both sides ≥6")):
         totals = report[field]
         print(f"{label} · {totals['rectangles']} rectangles · {totals['solves']} solves · "
               f"{totals['transported']} transposes · {totals['verified_claims']} verified claims")

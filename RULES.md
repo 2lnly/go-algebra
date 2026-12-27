@@ -352,6 +352,15 @@ In `safe_six.txt` the defender can choose B3 or C3. After B3 the
 finishes are C4, C3 and C2. After C3 they are B4, B3 and B2. The
 attacker cannot fill all three before the defender chooses a finish.
 
+### Pairing liberties to force two eyes
+
+[The pairing proof](EYE_PAIRS.md) uses bipartite matching for coverage
+and an implication graph for separation. The latter proves that avoiding
+every singleton eye would force a Boolean variable to equal its own
+negation. A `FORCED_LIFE` report can give the pairs directly. A
+`pair-life` move proof includes a separate opening to play first.
+Only the matching and the marked board are needed for verification.
+
 ### Four attack zones
 
 For a fully enclosed rectangle at least 6×6, protect the outer two

@@ -1,6 +1,10 @@
 {
   "description": "Authored structural regressions, not a representative tsumego strength benchmark.",
   "cases": [
+    {"id":"invaded-pairs","file":"examples/invaded_pairs.txt","target":"A7","turn":"X","status":"PROVEN_PAIR_MOVE","moves":["D4"]},
+    {"id":"nine-intruders","file":"examples/nine_intruders.txt","target":"A9","turn":"O","status":"FORCED_LIFE","moves":[]},
+    {"id":"long-pairs","file":"examples/long_pairs.txt","target":"A11","turn":"O","status":"FORCED_LIFE","moves":[]},
+    {"id":"forked-end","file":"examples/forked_end.txt","target":"A9","turn":"O","status":"FORCED_LIFE","moves":[]},
     {"id":"safe-square","file":"examples/safe_square.txt","target":"A8","turn":"O","status":"FORCED_LIFE","moves":[]},
     {"id":"corner-intruder","file":"examples/corner_intruder.txt","target":"A8","turn":"X","status":"PROVEN_RECTANGLE_MOVE","moves":["C7","B6"]},
     {"id":"side-intruder","file":"examples/side_intruder.txt","target":"A8","turn":"X","status":"PROVEN_RECTANGLE_MOVE","moves":["C7","F7"]},
@@ -13,7 +17,7 @@
     {"id":"safe-nine","file":"examples/safe_nine.txt","target":"A5","turn":"O","status":"FORCED_LIFE","moves":[]},
     {"id":"square-sixteen-attack","file":"examples/square_sixteen.txt","target":"A6","turn":"O","status":"FORCED_LIFE","moves":[]},
     {"id":"rectangle-twelve-attack","file":"examples/rectangle_twelve.txt","target":"A6","turn":"O","status":"FORCED_LIFE","moves":[]},
-    {"id":"rectangle-fifteen-attack","file":"examples/rectangle_fifteen.txt","target":"A7","turn":"O","status":"UNRESOLVED","moves":[]},
+    {"id":"rectangle-fifteen-attack","file":"examples/rectangle_fifteen.txt","target":"A7","turn":"O","status":"FORCED_LIFE","moves":[]},
     {"id":"safe-four","file":"examples/safe_four.txt","target":"A6","turn":"O","status":"FORCED_LIFE","moves":[]},
     {"id":"safe-six","file":"examples/safe_six.txt","target":"A5","turn":"O","status":"FORCED_LIFE","moves":[]},
     {"id":"safe-eye","file":"examples/safe_eye.txt","target":"A6","turn":"O","status":"FORCED_LIFE","moves":[]},

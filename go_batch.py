@@ -7,7 +7,7 @@ from pathlib import Path
 
 import go_algebra as engine
 from go_algebra import Board, Certificate, Diagram, MoveProof, Recommendation
-from go_formats import load_position, rectangle_instructions, verify_bundle
+from go_formats import eye_instructions, load_position, rectangle_instructions, verify_bundle
 
 
 _SWAP = str.maketrans("XO", "OX")
@@ -54,8 +54,9 @@ def _transport(result: Recommendation, size: int, symmetry: int, swap: bool) -> 
     responses = engine.transform_assignments(result.replies, mapping)
     plans = tuple(sorted(map(move, result.defenses), key=lambda proof: proof.move))
     reserve = tuple(mapping[p] for p in result.reserve) if result.reserve else None
+    links = tuple((mapping[a], mapping[b]) for a, b in result.links)
     return Recommendation(result.status, result.goal, moves, notes=(note,), capture=capture,
-                          replies=responses, defenses=plans, reserve=reserve)
+                          replies=responses, defenses=plans, reserve=reserve, links=links)
 
 
 def puzzle_files(directory: Path) -> list[Path]:
@@ -182,6 +183,11 @@ def print_batch(batch: dict) -> None:
         if report.get("rectangle_defense"):
             for line in rectangle_instructions(report["rectangle_defense"]):
                 print("  " + line)
+        if report.get("eye_pairs"):
+            print("  " + " ".join(eye_instructions(report["eye_pairs"])))
+        for proof in report["moves"]:
+            if proof.get("eye_pairs"):
+                print(f"  After {proof['move']} · " + " ".join(eye_instructions(proof["eye_pairs"])))
         for warning in report["input_warnings"]:
             print(f"  {warning}")
     totals = batch["summary"]

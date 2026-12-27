@@ -15,8 +15,9 @@ from pathlib import Path
 
 from go_strip import Plan as StripPlan
 from go_rectangle import Frame
+from go_twin import Links
 
-VERSION = "0.26.0"
+VERSION = "0.27.0"
 MIAI_RULES = frozenset({"miai-connect", "miai-split", "miai-separator"})
 PAIR_RULES = frozenset({"pair-wall", "pair-pocket", "pair-race"})
 PAIRED_RULES = frozenset({"paired-wall", "paired-pocket", "paired-race"})
@@ -27,6 +28,7 @@ STRATEGY_STATUS = {
     "strip-life": "PROVEN_STRIP_MOVE",
     "rectangle-life": "PROVEN_RECTANGLE_MOVE",
     "rectangle-response": "PROVEN_RECTANGLE_MOVE",
+    "pair-life": "PROVEN_PAIR_MOVE",
 }
 
 
@@ -409,6 +411,7 @@ class MoveProof:
     anchors: AnchorPlans = ()
     strips: StripPlan = ()
     frame: Frame | None = None
+    links: Links = ()
 
 
 @dataclass(frozen=True)
@@ -433,6 +436,7 @@ class Recommendation:
     replies: Assignments = ()
     defenses: tuple[MoveProof, ...] = ()
     reserve: Frame | None = None
+    links: Links = ()
 
 
 def transform_certificate(source: Certificate | None, size: int, symmetry: int) -> Certificate | None:
@@ -462,6 +466,7 @@ def transform_move_proof(proof: MoveProof, size: int, symmetry: int) -> MoveProo
         strips=tuple((tuple(mapping[p] for p in edge), tuple(mapping[p] for p in backing))
                      for edge, backing in proof.strips),
         frame=tuple(mapping[p] for p in proof.frame) if proof.frame else None,
+        links=tuple((mapping[a], mapping[b]) for a, b in proof.links),
     )
 
 
@@ -674,7 +679,14 @@ def verify_move_proof(diagram: Diagram, proof: MoveProof) -> bool:
             return False
         if proof.frame is not None and proof.rule not in {"rectangle-life", "rectangle-response"}:
             return False
+        if proof.links and proof.rule != "pair-life":
+            return False
         after = play_once(diagram, proof.move)
+        if proof.rule == "pair-life":
+            from go_twin import verify_links
+
+            return (proof.goal == "live" and proof.life is None and proof.support is None
+                    and not proof.eyespace and verify_links(diagram, proof.move, proof.links))
         if proof.rule == "rectangle-response":
             from go_first_attack import verify_response
 
@@ -1010,6 +1022,11 @@ def find_moves(diagram: Diagram) -> Recommendation:
             plans = resilient_plans(diagram)
             if plans and verify_resilience(diagram, plans):
                 return replace(result, status="FORCED_LIFE", defenses=plans, rejected=(), notes=())
+            from go_twin import strategies
+
+            links = strategies(diagram).get(None)
+            if links:
+                return replace(result, status="FORCED_LIFE", links=links, rejected=(), notes=())
     if goal == "live" and not result.moves:
         from go_double_cut import double_cuts
         from go_eye_miai import split_candidates
@@ -1068,6 +1085,12 @@ def find_moves(diagram: Diagram) -> Recommendation:
                 for p, frame in sorted(responses(diagram).items())
             ]
             result = try_fallback(diagram, result, answers)
+        if not result.moves:
+            from go_twin import strategies
+
+            paired = [MoveProof("pair-life", p, goal, links=links)
+                      for p, links in sorted(strategies(diagram).items())]
+            result = try_fallback(diagram, result, paired)
     return result
 
 
@@ -1137,6 +1160,7 @@ def check_candidates(diagram: Diagram, goal: str, candidates: list[MoveProof]) -
 RULE_REASONS = {
     "rectangle-life": "Force an eye along one side. If it spans at least five points, divide it. Otherwise use the remaining walls to make a second eye.",
     "rectangle-response": "Start away from the intruder. Split a first eye of at least five points. For a shorter eye, use a clear strip or wrap the backing around the obstructed corner.",
+    "pair-life": "After the opening take one point from each pair. Every remaining vacancy will touch the chain. At least one tip must become a separate eye.",
     "private-eye": "One invading chain has a private eye and touches every escape point. Keep the eye intact and fill the target's liberties. The target cannot take the invaders first.",
     "strip-life": "Start on the backing row. At each next column, close the eye at the edge if free. If blocked, extend on the backing row. Reaching its last point closes the eye automatically.",
     "pair-pocket": "If the defender plays in an untouched pair, take the other end. Otherwise take a point in any fresh pair. Sweep from the living wall.",
@@ -1293,6 +1317,9 @@ def move_report(diagram: Diagram, recommendation: Recommendation | None = None) 
 
         return {"frame": [board.coord(p) for p in frame], "sectors": sectors(diagram, frame)}
 
+    def eye_pairs(links: Links) -> dict:
+        return {"eye_pairs": [[board.coord(a), board.coord(b)] for a, b in links]} if links else {}
+
     capture = recommendation.capture
     capture_reason = CAPTURE_REASONS[capture.rule] if capture else None
     if capture and capture.rule in {"paired-pocket", "paired-race"}:
@@ -1317,6 +1344,7 @@ def move_report(diagram: Diagram, recommendation: Recommendation | None = None) 
            if recommendation.defenses else {}),
         **({"rectangle_defense": rectangle_defense(recommendation.reserve)}
            if recommendation.reserve else {}),
+        **eye_pairs(recommendation.links),
         "capture_certificate": {
             "rule": capture.rule, "area": coordinates(capture.area),
             "support": certificate_json(capture.support),
@@ -1343,6 +1371,7 @@ def move_report(diagram: Diagram, recommendation: Recommendation | None = None) 
                 "life_certificate_after_move": certificate_json(proof.life),
                 "support_certificate_before_move": certificate_json(proof.support),
                 **pairs_json(proof.pairs),
+                **eye_pairs(proof.links),
                 **gate_options(proof),
                 **({"strips": [
                     {"edge": [board.coord(p) for p in edge], "backing": [board.coord(p) for p in backing]}
@@ -1390,6 +1419,10 @@ def print_moves(diagram: Diagram, report: dict | None = None) -> None:
         for point, finishes in report["reply_certificate"].items():
             extra = " then finish at " + " or ".join(finishes) if finishes else " to secure two eyes"
             print(f"    Respond at {point}{extra}.")
+    if report.get("eye_pairs"):
+        from go_formats import eye_instructions
+
+        print("  No forced kill. " + " ".join(eye_instructions(report["eye_pairs"])))
     if report.get("rectangle_defense"):
         from go_formats import rectangle_instructions
 
@@ -1404,6 +1437,10 @@ def print_moves(diagram: Diagram, report: dict | None = None) -> None:
     for proof in report["moves"]:
         print(f"  Play {proof['move']} [{proof['rule']}]")
         print(f"    {proof['reason']}")
+        if proof.get("eye_pairs"):
+            from go_formats import eye_instructions
+
+            print("    " + " ".join(eye_instructions(proof["eye_pairs"])))
         for point, pair in proof.get("pairs", {}).items():
             print(f"    To reach {point}, use {' or '.join(pair)}.")
         for point, finishes in proof.get("finishes", {}).items():

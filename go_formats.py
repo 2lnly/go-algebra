@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from go_rectangle import Frame
+from go_twin import Links, verify_links
 
 from go_algebra import (
     VERSION, AnchorPlans, Assignments, Board, Certificate, Diagram, MoveProof, MIAI_RULES, RULE_REASONS,
@@ -134,6 +135,13 @@ def frame_from_json(board: Board, value: object) -> Frame:
     if not isinstance(value, list) or len(value) != 3:
         raise ValueError("A rectangle proof needs three ordered corners.")
     return tuple(point_from_json(board, point) for point in value)
+
+
+def links_from_json(board: Board, value: object) -> Links:
+    if (not isinstance(value, list) or not 1 <= len(value) <= board.size**2 // 2
+            or any(not isinstance(pair, list) or len(pair) != 2 for pair in value)):
+        raise ValueError("Eye pairs must be a nonempty list of coordinate pairs.")
+    return tuple((point_from_json(board, a), point_from_json(board, b)) for a, b in value)
 
 
 def position_from_json(value: object) -> Diagram:
@@ -271,13 +279,16 @@ def verify_bundle(bundle: object, expected: Diagram | None = None) -> dict:
     if status != "TARGET_ALREADY_ALIVE" and bundle.get("life_certificate_now") is not None:
         raise ValueError("Only an already-alive claim can include a current life certificate.")
     capture = bundle.get("capture_certificate")
-    defenses = {"reply_certificate", "defense_plans", "rectangle_defense"}.intersection(bundle)
+    defenses = {"reply_certificate", "defense_plans", "rectangle_defense", "eye_pairs"}.intersection(bundle)
     if status == "FORCED_LIFE":
         if moves or goal != "kill" or capture is not None:
             raise ValueError("Forced life requires the attacker to play and no winning attack.")
         if len(defenses) != 1:
             raise ValueError("Forced life needs exactly one type of defense certificate.")
-        if "rectangle_defense" in defenses:
+        if "eye_pairs" in defenses:
+            if not verify_links(diagram, None, links_from_json(board, bundle["eye_pairs"])):
+                raise ValueError("The submitted pairs do not guarantee two eyes.")
+        elif "rectangle_defense" in defenses:
             verify_rectangle_defense(diagram, bundle["rectangle_defense"])
         elif "defense_plans" in defenses:
             verify_plans(diagram, bundle["defense_plans"])
@@ -337,6 +348,8 @@ def verify_bundle(bundle: object, expected: Diagram | None = None) -> dict:
             allowed.add("strips")
         if rule in {"rectangle-life", "rectangle-response"}:
             allowed.add("frame")
+        if rule == "pair-life":
+            allowed.add("eye_pairs")
         if set(value) - allowed:
             raise ValueError("Unknown field in move proof.")
         point = point_from_json(board, value.get("move"))
@@ -351,7 +364,8 @@ def verify_bundle(bundle: object, expected: Diagram | None = None) -> dict:
             finishes=assignments_from_json(board, value.get("finishes")) if rule == "three-gates" else (),
             anchors=anchors_from_json(board, value.get("anchors")) if rule == "four-gates" else (),
             strips=strips_from_json(board, value.get("strips")) if rule == "strip-life" else (),
-            frame=frame_from_json(board, value.get("frame")) if "frame" in allowed else None)
+            frame=frame_from_json(board, value.get("frame")) if "frame" in allowed else None,
+            links=links_from_json(board, value.get("eye_pairs")) if rule == "pair-life" else ())
         _validate_witness_fields(diagram, proof)
         if not verify_move_proof(diagram, proof):
             raise ValueError(f"Move {board.coord(point)} failed certificate verification.")
@@ -639,6 +653,13 @@ def load_position(path: Path, node: int | str = 0, variation: tuple[int, ...] = 
     return LoadedPosition(Diagram(Board.parse(source)))
 
 
+def eye_instructions(links: list[list[str]]) -> list[str]:
+    """Use the same pair numbers in the text and on the SGF board."""
+    guide = ("After an attack in an untouched pair take its mate. "
+             "Otherwise choose one point of any untouched pair.")
+    return [guide] + [f"Pair {i} joins {a} and {b}." for i, (a, b) in enumerate(links, 1)]
+
+
 def rectangle_instructions(defense: dict) -> list[str]:
     """Give one reply per sector, plus a default when the outer band stays clear."""
     sectors = defense["sectors"]
@@ -670,11 +691,19 @@ def export_sgf(diagram: Diagram, report: dict) -> str:
             properties += prop + values
     if diagram.target:
         properties += "TR" + "".join(f"[{coord(p)}]" for p in sorted(diagram.target))
+
+    def eye_labels(links: list[list[str]]) -> str:
+        return "LB" + "".join(f"[{coord(board.point(p))}:{i}]"
+                              for i, pair in enumerate(links, 1) for p in pair)
+
     def pair_instructions(record: dict) -> str:
         return "".join(f" Reach {point} via {' or '.join(ports)}." for point, ports in record.get("pairs", {}).items())
 
     message = report["status"] + ". " + (report.get("capture_reason") or "Target stones are marked.")
     message += pair_instructions(report.get("capture_certificate") or {})
+    if report.get("eye_pairs"):
+        properties += eye_labels(report["eye_pairs"])
+        message += " " + " ".join(eye_instructions(report["eye_pairs"]))
     if report.get("defense_plans"):
         message += " " + DEFENSE_GUIDE
         for plan in report["defense_plans"]:
@@ -698,6 +727,9 @@ def export_sgf(diagram: Diagram, report: dict) -> str:
         comment = move["rule"] + " · " + move["reason"]
         comment += pair_instructions(move)
         marks = ""
+        if move.get("eye_pairs"):
+            marks = eye_labels(move["eye_pairs"])
+            comment += " " + " ".join(eye_instructions(move["eye_pairs"]))
         if move["rule"] in MIAI_RULES or move["rule"] in {"three-gates", "four-gates"}:
             comment += " Response points · " + ", ".join(move["eyespace"])
             marks = "SQ" + "".join(f"[{coord(board.point(p))}]" for p in move["eyespace"])

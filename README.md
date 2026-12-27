@@ -1,6 +1,6 @@
 # Go Algebra Lab
 
-Version 0.10.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.11.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 A mathematical Go life/death rule engine with **no move-sequence search,
 neural networks, training data, or learned evaluations**.
@@ -19,6 +19,11 @@ without losing its own eyes. Preview the move to see those liberties as
 rings. The previous seven-point argument still applies to its original
 shapes. This new [wall proof](RULES.md#advancing-a-living-wall) has no
 fixed limit on area.
+
+For a large empty chamber choose **Two pockets**. Black C7 protects C8.
+The opponent can occupy only one of G7, G6 and E3. Black can take another
+to secure a second eye. Select each response in the editor to inspect the
+two regions it seals. No algorithm plays out the opponent's turn.
 
 ## Run it
 
@@ -74,7 +79,7 @@ python3 audit_small.py
 
 GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
 and 3.13 for pushes and pull requests. The project uses only Python's standard
-library. The 52 authored regression cases cover 416 checks under all eight
+library. The 56 authored regression cases cover 448 checks under all eight
 symmetries. They measure performance on these specific positions, including
 expected refusals. They cannot estimate accuracy on arbitrary tsumego.
 
@@ -88,7 +93,7 @@ counts include diagrams without a reconstructed legal game history.
 | Size | All grids | Valid setups | Marked inputs | Distinct up to symmetry and color | Unresolved inputs |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 2×2 | 81 | 57 | 176 | 16 | 16 |
-| 3×3 | 19,683 | 12,675 | 78,244 | 5,216 | 46,296 |
+| 3×3 | 19,683 | 12,675 | 78,244 | 5,216 | 46,288 |
 
 The audit checks every submitted proof and compares the solver's results
 across each orbit. It also counts orbits independently by Burnside's lemma
@@ -137,6 +142,7 @@ rejects zero-liberty chains but does not reconstruct a legal move history.
 | Extend an eye | A liberty next to every uncovered empty point in a region | The resulting chain has two certified vital regions. |
 | Miai connection | An extension toward living stones | At least two ways to connect remain outside the supporting regions. |
 | Miai split | An extension sealing a region, sometimes by capture | The enclosed region has two safe cuts, either of which secures eyes. |
+| Two protected pockets | A vertex belonging to at least two pairs of separating points | Each pair cuts off two vital regions. Other parts of the chamber can stay exposed. |
 | Star nakade | The center of an eyespace graph `K1,k`, with 2–4 leaves | The chamber is sealed, its leaves are target liberties, and the wall is secure. |
 | Small-eye capture | Points in a sealed one- or two-point chamber | The decreasing-size capture theorem applies. |
 | Square-four capture | Corners of a sealed four-cycle | The square-four theorem applies with a safe outside wall. |

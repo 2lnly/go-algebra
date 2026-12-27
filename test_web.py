@@ -118,6 +118,13 @@ class WebUI(unittest.TestCase):
         self.assertEqual(result["previews"][0]["eyes"], [["E6"], ["G6"]])
         self.assertEqual(len(result["moves"][0]["eyespace"]), 28)
 
+    def test_pocket_map_keeps_the_response_vacant(self):
+        result = self.request("/api/solve", puzzle("two_pockets", "A9", "X"))
+        view = result["previews"][0]
+        self.assertEqual(view["pockets"]["G7"], [["C8"], ["G8"]])
+        self.assertEqual(view["pockets"]["G6"], [["C8"], ["G8", "G7"]])
+        self.assertEqual(view["rows"][2], "XXXXXX.XX")
+
     def test_import_uses_only_setup_and_never_reads_a_local_path(self):
         source = (EXAMPLES / "marked_setup.sgf").read_text(encoding="utf-8")
         loaded = self.request("/api/import", {"source": source})

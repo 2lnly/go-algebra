@@ -13,8 +13,8 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
-VERSION = "0.10.0"
-MIAI_RULES = frozenset({"miai-connect", "miai-split"})
+VERSION = "0.11.0"
+MIAI_RULES = frozenset({"miai-connect", "miai-split", "miai-separator"})
 
 
 COLUMNS = "ABCDEFGHJKLMNOPQRSTUVWXYZ"
@@ -628,6 +628,11 @@ def verify_move_proof(diagram: Diagram, proof: MoveProof) -> bool:
         if proof.goal != ("live" if target.color == diagram.to_play else "kill"):
             return False
         after = play_once(diagram, proof.move)
+        if proof.rule == "miai-separator":
+            from go_double_cut import verify_double_cut
+
+            return (proof.goal == "live" and proof.life is None and proof.support is None
+                    and verify_double_cut(diagram, proof.move, proof.eyespace))
         if proof.rule in MIAI_RULES:
             return (
                 proof.goal == "live" and proof.life is None and len(proof.eyespace) >= 2
@@ -838,6 +843,7 @@ def find_moves(diagram: Diagram) -> Recommendation:
             candidates.extend(MoveProof("anchor-wall", p, goal) for p in sorted(anchor_candidates(diagram, target)))
     result = check_candidates(diagram, goal, candidates)
     if goal == "live" and not result.moves:
+        from go_double_cut import double_cuts
         from go_eye_miai import split_candidates
         from go_miai import connection_candidates
 
@@ -848,6 +854,8 @@ def find_moves(diagram: Diagram) -> Recommendation:
             for p in sorted(connection_candidates(diagram, friendly))
         ]
         fallback.extend(MoveProof("miai-split", p, goal) for p in sorted(split_candidates(diagram)))
+        fallback.extend(MoveProof("miai-separator", p, goal, choices)
+                        for p, choices in sorted(double_cuts(diagram).items()))
         if fallback:
             second = check_candidates(diagram, goal, fallback)
             failures = () if second.moves else tuple(dict.fromkeys(result.rejected + second.rejected))
@@ -870,14 +878,14 @@ def check_candidates(diagram: Diagram, goal: str, candidates: list[MoveProof]) -
         checked += 1
         try:
             after = play_once(diagram, candidate.move)
-            if candidate.rule in MIAI_RULES:
+            if candidate.rule in {"miai-split", "miai-connect"}:
                 candidate = replace(candidate, eyespace=miai_witness(diagram, candidate, after))
             elif candidate.rule == "anchor-wall":
                 from go_enclosure import anchor_certificate
 
                 area, certificate = anchor_certificate(diagram, after)
                 candidate = replace(candidate, eyespace=area, life=certificate)
-            elif goal == "live":
+            elif goal == "live" and candidate.rule not in MIAI_RULES:
                 life, _ = certify_life(after, target.color)
                 candidate = MoveProof(
                     candidate.rule, candidate.move, candidate.goal,
@@ -910,6 +918,7 @@ def check_candidates(diagram: Diagram, goal: str, candidates: list[MoveProof]) -
 
 
 RULE_REASONS = {
+    "miai-separator": "This point and any listed response enclose two protected regions. After the opponent plays, take one listed point that remains empty. The rest of the space can stay open.",
     "anchor-wall": "This move secures two independent eyes for the attacking chain. The living wall can then advance until the target runs out of liberties.",
     "sweep-wall": "Extend the living wall at this point, then fill vacant points along its edge. At most one small eye can remain.",
     "cover-nakade": "The invaders form one chain touching every remaining vacancy. A defensive capture leaves a smaller chamber with a known vital point.",

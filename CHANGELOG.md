@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.0
+
+- Prove life using pairs of separators that protect two small pockets
+  even when a large central area remains exposed.
+- Check separator certificates by a separate connected-component
+  calculation. Compare the regions for each response in the editor.
+- Add compact nine, wide fourteen and two 21-point chambers. Identify
+  a second opening in the existing miai split puzzle.
+
 ## 0.10.0
 
 - Prove attacks on enclosures of arbitrary size when an independent

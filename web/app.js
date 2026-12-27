@@ -6,6 +6,7 @@ const color = { X: "Black", O: "White", ".": "Empty" };
 const rules = {
   "miai-connect": "Two ways to connect",
   "miai-split": "Two ways to make eyes",
+  "miai-separator": "Seal two smaller pockets",
   "split-eyespace": "Split the eyespace",
   "connect-to-life": "Connect to a living chain",
   "extend-eye": "Extend the eye",
@@ -25,6 +26,7 @@ const rules = {
 };
 let puzzle, examples, report, tool = "target", choice = 0, preview = false, revision = 0;
 let dialogSession = 0;
+let pocket = null;
 const undo = [];
 
 async function request(path, data) {
@@ -71,7 +73,9 @@ function draw() {
   const view = preview ? report.previews[choice] : null;
   const rows = view?.rows || puzzle.rows;
   const n = rows.length;
-  const eyes = new Set(view?.eyes.flat());
+  const pocketMap = view?.pockets;
+  if (!pocketMap || !pocketMap[pocket]) pocket = null;
+  const eyes = new Set((pocket ? pocketMap[pocket] : view?.eyes)?.flat());
   const sweep = new Set(view && ["sweep-wall", "anchor-wall"].includes(report.moves[choice].rule)
     ? report.moves[choice].eyespace : []);
   const responses = new Set(view && report.status === "PROVEN_MIAI_MOVE" ? report.moves[choice].eyespace : []);
@@ -98,7 +102,9 @@ function draw() {
     button.dataset.coord = name;
     if (cell !== ".") button.append(node("span", "", "stone " + cell));
     let mark = "";
-    if (responses.has(name)) mark = "response";
+    if (name === pocket) mark = "selected-response";
+    else if (pocket && eyes.has(name)) mark = "potential";
+    else if (responses.has(name)) mark = "response";
     else if (view?.captured.includes(name)) mark = "removed";
     else if (name === puzzle.target) mark = "target";
     else if (name === move) mark = preview ? "played" : "move";
@@ -136,9 +142,10 @@ function draw() {
     ko: "Click an empty point to mark or clear a forbidden ko move."
   };
   const changes = [];
-  if (eyes.size) changes.push("Green dots show vital regions.");
+  if (pocket) changes.push("Green rings show the pockets sealed by " + pocket + ". The response is still empty.");
+  else if (eyes.size) changes.push("Green dots show vital regions.");
   if (sweep.size) changes.push("Rings mark the area to close.");
-  if (responses.size) changes.push("Blue squares show safe replies.");
+  if (responses.size && !pocket) changes.push("Blue squares show safe replies.");
   if (view?.captured.some(name => !responses.has(name))) changes.push("Crosses show captures.");
   setText("hint", preview ? "One-move preview. " + changes.join(" ") + " Click to return." : hints[tool]);
 }
@@ -168,6 +175,7 @@ function render(message = "") {
     const b = node("button", m.move);
     press(b, choice === i);
     b.onclick = () => {
+      pocket = null;
       choice = i;
       render();
       $("choices").children[i].focus({preventScroll:true});
@@ -177,6 +185,7 @@ function render(message = "") {
   $("preview").hidden = !move;
   $("preview").textContent = preview ? "Show original position" : "Preview " + move?.move + " on board";
   $("reason").hidden = !report;
+  $("pocket-map").hidden = !view?.pockets;
   $("math").hidden = !report;
   $("proof").disabled = !report;
   $("sgf").disabled = !report || !!puzzle.ko;
@@ -202,6 +211,24 @@ function render(message = "") {
   if (!evidence.length && move?.eyespace.length) evidence.push(move.eyespace.length > 10 ?
     "Enclosure · " + move.eyespace.length + " points" : "Key points · " + move.eyespace.join(", "));
   setText("evidence", evidence.join("   "));
+  if (view?.pockets) {
+    $("responses").replaceChildren();
+    for (const point of Object.keys(view.pockets)) {
+      const b = node("button", point);
+      b.dataset.response = point;
+      press(b, pocket === point);
+      b.onclick = () => {
+        preview = true;
+        pocket = pocket === point ? null : point;
+        render();
+        $("responses").querySelector('[data-response="' + point + '"]').focus({preventScroll:true});
+      };
+      $("responses").append(b);
+    }
+    setText("pocket-label", pocket ?
+      "Protected pockets · " + view.pockets[pocket].map(group => group.join(", ")).join(" / ") :
+      "Select a response to highlight the two regions it would protect.");
+  }
   const stats = $("stats");
   stats.replaceChildren();
   const {distinct_orientations: n, stabilizer_size: k, stabilizer} = report.symmetry;

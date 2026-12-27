@@ -130,6 +130,38 @@ supplied prior board. Each retained point is also free of friendly stones
 before and after the extension, and remains so during the opponent's turn.
 A response there cannot repeat any of those positions.
 
+### Two protected pockets in a larger region
+
+A large area need not become entirely vital. For `miai-separator` take
+a region `R` whose whole boundary belongs to the target `T`. Think of a
+pair of vacant vertices `{x,y}` as gates. Require `x` to touch the
+target and `y` to touch either the target or `x`. Remove the two vertices
+from the graph. At least two of the remaining components must be entirely
+empty with every point adjacent to `T ∪ {x,y}`. Other components may
+have uncovered points or invaders.
+
+Choose an opening `x` incident to at least two qualifying pairs whose
+other endpoints are safe under the history test. Both endpoints are
+liberties of the extended chain. One opposing play cannot capture the
+chain or take both endpoints. Whichever free endpoint the owner fills,
+the two associated components become vital. They were empty initially.
+The one opposing stone could only fill a component completely if that
+component were a singleton. In that case closure captures the stone.
+The other pocket guarantees a liberty throughout. This proves the
+response without constructing any opponent position.
+
+The solver finds all qualifying endpoints in one depth-first traversal
+per opening. Low-link numbers identify the pieces separated by each
+possible endpoint. Subtree counts tell which pieces have every point
+covered. The verifier independently removes the submitted vertices and
+checks the resulting components directly. A subset of responses is a
+valid witness if it still includes two safe, distinct choices.
+
+In the 21-point region of `two_pockets.txt`, C7 seals C8. The pairs
+with G7, G6 and E3 give the second regions {G8}, {G7,G8} and {E2}
+respectively. The center can even contain an opponent, as shown in
+`invaded_pockets.txt`.
+
 ## Immediate capture
 
 For `last-liberty` the attacker plays the only point in `L(T)`. The verifier

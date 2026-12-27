@@ -99,7 +99,17 @@ def preview(diagram: Diagram, proof: dict) -> dict:
             empty = after.empty_in(points_from_json(after, region))
             if empty and empty <= liberties:
                 eyes.append([after.coord(point) for point in sorted(empty)])
-    return {"rows": after.rows(), "eyes": eyes, "captured": captured}
+    result = {"rows": after.rows(), "eyes": eyes, "captured": captured}
+    if proof["rule"] == "miai-separator":
+        from go_double_cut import eye_components
+
+        opening = board.point(proof["move"])
+        result["pockets"] = {
+            option: [[board.coord(p) for p in sorted(piece)] for piece in
+                     eye_components(diagram, frozenset({opening, board.point(option)}))]
+            for option in proof["eyespace"]
+        }
+    return result
 
 
 class Handler(BaseHTTPRequestHandler):

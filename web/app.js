@@ -35,6 +35,7 @@ const rules = {
   "pair-pocket": "Pair the routes and close one small eye",
   "pair-race": "Secure the routes before the wall falls",
   "private-eye": "Keep a private eye",
+  "pair-private": "Protect the invasion with paired routes",
 };
 let puzzle, examples, report, tool = "target", choice = 0, preview = false, revision = 0;
 let dialogSession = 0;
@@ -241,7 +242,7 @@ function draw() {
   }
   else if (eyes.size) changes.push("Green dots show vital regions.");
   if (sweep.size) changes.push("Rings mark the area to close.");
-  if (view?.private) changes.push("Green marks the private space. The other rings are shared escape points.");
+  if (view?.private) changes.push("Green marks the private space. The other rings mark escape points.");
   if (strip) changes.push("The green ring closes the eye. If blocked, extend at the blue square.");
   if (ring) changes.push("Green marks the required vacancies other than the opening." +
     (view.far_strip ? " The ends of the two side strips may be at different heights." : " The center can contain stones of either color."));
@@ -373,6 +374,7 @@ function render(message = "") {
   }
   const pairs = move?.pairs || report?.capture_certificate?.pairs;
   $("pair-map").hidden = !pairs;
+  $("private-proof").hidden = move?.rule !== "pair-private" && report?.capture_certificate?.rule !== "paired-private";
   $("pairs").replaceChildren();
   if (pairs) for (const [point, options] of Object.entries(pairs)) {
     const b = node("button");
@@ -418,7 +420,8 @@ function render(message = "") {
   if (view?.far_strip) evidence.push("Strip lengths · " + rectangle.length + ", " + rectangle[0].length + " and " + view.far_strip.length);
   else if (rectangle) evidence.push(rectangle.length + " × " + rectangle[0].length + " chamber · " +
     (view.board_edge ? "The board edge closes the far end" : "All four sides belong to the target"));
-  if (view?.private) evidence.push("Private space · " + view.private.join(", ") + " · " + view.shared.length + " shared points");
+  if (view?.private) evidence.push("Private space · " + view.private.join(", ") + " · " + view.shared.length +
+    (move.rule === "pair-private" ? " reachable points" : " shared points"));
   if (view?.eyes.length) evidence.push("Vital regions · " + view.eyes.map(group => group.join(", ")).join(" / "));
   if (view?.captured.length) evidence.push("Captured · " + view.captured.join(", "));
   if (!evidence.length && move?.eyespace.length) evidence.push(move.eyespace.length > 10 ?

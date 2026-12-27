@@ -17,10 +17,10 @@ from go_strip import Plan as StripPlan
 from go_rectangle import Frame
 from go_twin import Links
 
-VERSION = "0.32.0"
+VERSION = "0.33.0"
 MIAI_RULES = frozenset({"miai-connect", "miai-split", "miai-separator"})
-PAIR_RULES = frozenset({"pair-wall", "pair-pocket", "pair-race"})
-PAIRED_RULES = frozenset({"paired-wall", "paired-pocket", "paired-race"})
+PAIR_RULES = frozenset({"pair-wall", "pair-pocket", "pair-race", "pair-private"})
+PAIRED_RULES = frozenset({"paired-wall", "paired-pocket", "paired-race", "paired-private"})
 STRATEGY_STATUS = {
     **{name: "PROVEN_MIAI_MOVE" for name in MIAI_RULES},
     "three-gates": "PROVEN_THREE_GATE_MOVE",
@@ -732,11 +732,13 @@ def verify_move_proof(diagram: Diagram, proof: MoveProof) -> bool:
                 and proof.eyespace == miai_witness(diagram, proof, after)
             )
         if proof.goal == "kill":
-            if proof.rule == "private-eye":
+            if proof.rule in {"private-eye", "pair-private"}:
                 from go_dominance import verify_dominance
 
+                if (proof.rule == "pair-private") != bool(proof.pairs):
+                    return False
                 return proof.life is None and verify_dominance(
-                    diagram, proof.eyespace, proof.move, proof.support)
+                    diagram, proof.eyespace, proof.move, proof.support, proof.pairs)
             if proof.rule == "last-liberty":
                 return target.liberties == {proof.move} and all(
                     after.cells[p] == "." for p in target.stones
@@ -812,6 +814,7 @@ def verify_move_proof(diagram: Diagram, proof: MoveProof) -> bool:
 
 CAPTURE_REASONS = {
     "dominant-invader": "Every escape point touches one invading chain. Its private eye keeps it safe while it fills the target's liberties, even if the target plays first.",
+    "paired-private": "The invader can secure one point per pair, protect a private eye and fill every escape. Answer a threat to a fresh pair by taking its mate. Otherwise choose any fresh pair.",
     "paired-pocket": "At most one small eye remains when the living wall secures its paired routes.",
     "paired-race": "The wall can secure its paired routes and finish the sweep before losing its outside liberties.",
     "swept-race": "Each surrounding chain has more outside liberties than there are open points to close, even with the defender moving first.",
@@ -837,7 +840,10 @@ def capture_rule(diagram: Diagram, area: frozenset[int], support: Certificate | 
     attacker = replace(diagram, to_play="O" if target.color == "X" else "X", ko=None)
     if pairs:
         from go_routes import route_rule
+        from go_dominance import verify_dominance
 
+        if verify_dominance(diagram, area, support=support, pairs=pairs):
+            return "paired-private"
         return route_rule(diagram, area, support, None, pairs)
     if area == target.liberties and wall_points(attacker, target, support):
         return "closed-wall"
@@ -914,6 +920,11 @@ def forced_capture(diagram: Diagram, target: Chain) -> CaptureProof | None:
             support = wall if board.boundary(target.stones) - area else None
             if capture_rule(diagram, area, support) == "dominant-invader":
                 return CaptureProof("dominant-invader", area, support)
+            from go_dominance import paired_invasions
+
+            pairs = paired_invasions(diagram, area, support, defender_first=True).get(None)
+            if pairs and capture_rule(diagram, area, support, pairs) == "paired-private":
+                return CaptureProof("paired-private", area, support, pairs)
     return None
 
 
@@ -1009,7 +1020,7 @@ def find_moves(diagram: Diagram) -> Recommendation:
             candidates.extend(MoveProof("anchor-wall", p, goal) for p in sorted(anchor_candidates(diagram, target)))
     result = check_candidates(diagram, goal, candidates)
     if goal == "kill" and not result.moves:
-        from go_dominance import dominance_points
+        from go_dominance import dominance_points, paired_invasions
 
         invaders = []
         for area in regions:
@@ -1017,6 +1028,9 @@ def find_moves(diagram: Diagram) -> Recommendation:
                 support = enemy_life if board.boundary(target.stones) - area else None
                 invaders.extend(MoveProof("private-eye", p, goal, area, support=support)
                                 for p in sorted(dominance_points(diagram, area, support)))
+                if not invaders:
+                    invaders.extend(MoveProof("pair-private", p, goal, area, support=support, pairs=pairs)
+                                    for p, pairs in paired_invasions(diagram, area, support).items())
         result = try_fallback(diagram, result, invaders)
         if not result.moves:
             from go_safe_reply import replies, verify_replies
@@ -1191,6 +1205,7 @@ RULE_REASONS = {
     "three-sides": "Divide a first eye of at least five points. For a shorter eye, use a clear strip on the same side or across the top. If both are disturbed, use the far strip.",
     "pair-life": "After the opening take one point from each pair. Every remaining vacancy will touch the chain. At least one tip must become a separate eye.",
     "private-eye": "One invading chain has a private eye and touches every escape point. Keep the eye intact and fill the target's liberties. The target cannot take the invaders first.",
+    "pair-private": "Secure one point per pair to cover the escapes and protect the private eye. Answer a threat to a fresh pair by taking its mate. Otherwise choose any fresh pair. Then fill the target's liberties.",
     "strip-life": "Start on the backing row. At each next column, close the eye at the edge if free. If blocked, extend on the backing row. Reaching its last point closes the eye automatically.",
     "pair-pocket": "If the defender plays in an untouched pair, take the other end. Otherwise take a point in any fresh pair. Sweep from the living wall.",
     "pair-race": "If the defender plays in an untouched pair, take the other end. Otherwise secure any fresh pair. Advance the wall before its outside liberties run out.",
@@ -1229,13 +1244,16 @@ def sweep_margin(diagram: Diagram, area: frozenset[int]) -> str:
             f"The defender has at most {budget} turns before capture.")
 
 
-def private_eye_details(diagram: Diagram, area: frozenset[int], move: int | None) -> str:
-    from go_dominance import private_space
+def private_eye_details(diagram: Diagram, area: frozenset[int], move: int | None,
+                        pairs: Assignments = ()) -> str:
+    from go_dominance import witness_space
 
     board = diagram.board
-    private = private_space(board, target_chain(diagram), area, move)
-    shared = len(board.empty_in(area) - private - {move})
+    reached, private = witness_space(board, target_chain(diagram), area, move, pairs)
+    shared = len(reached)
     points = ", ".join(board.coord(p) for p in sorted(private))
+    if pairs:
+        return f" Private region · {points}. The target can reach {shared} " + ("point." if shared == 1 else "points.")
     return f" Keep {points} private. The target can reach {shared} shared " + ("point." if shared == 1 else "points.")
 
 
@@ -1261,8 +1279,8 @@ def explain_move(diagram: Diagram, proof: MoveProof) -> str:
         return (f"Work from {coord(grid[0][0])} toward {coord(grid[-1][0])}. "
                 f"Close at {coord(grid[1][0])} if free. If blocked, take {coord(grid[1][1])} "
                 f"and repeat along that side. " + explanation)
-    if proof.rule == "private-eye":
-        return explanation + private_eye_details(diagram, proof.eyespace, proof.move)
+    if proof.rule in {"private-eye", "pair-private"}:
+        return explanation + private_eye_details(diagram, proof.eyespace, proof.move, proof.pairs)
     if proof.rule == "strip-life":
         edge, backing = proof.strips[0]
         if diagram.board.cells[edge[0]] != ".":
@@ -1362,8 +1380,8 @@ def move_report(diagram: Diagram, recommendation: Recommendation | None = None) 
         capture_reason += remainder(diagram, capture.support, None, capture.pairs)
     if capture and capture.rule in {"swept-race", "paired-race"}:
         capture_reason += sweep_margin(diagram, capture.area)
-    if capture and capture.rule == "dominant-invader":
-        capture_reason += private_eye_details(diagram, capture.area, None)
+    if capture and capture.rule in {"dominant-invader", "paired-private"}:
+        capture_reason += private_eye_details(diagram, capture.area, None, capture.pairs)
     return {
         "schema": SCHEMA,
         "engine_version": VERSION,

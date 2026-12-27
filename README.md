@@ -1,6 +1,6 @@
 # Go Algebra Lab
 
-Version 0.32.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.33.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 Find a move to live or kill in Go using geometry, graph theory and
 symmetry. The solver checks each proposed opening on its own.
@@ -55,6 +55,7 @@ Mark B3 as a forbidden ko point and just two symmetries remain. Use
 
 | Try this puzzle | What to look for |
 | --- | --- |
+| [Private seventeen](examples/private_seventeen.txt) | White C3 starts a kill in a heavily invaded 17×17 chamber. All 19 Black liberties remain open. |
 | [Occupied pocket](examples/occupied_pocket.txt) | After Black C7, select G7 to see the pocket containing the invader at G8. |
 | [Defended link](examples/defended_link.txt) | In [Twin squares](examples/twin_squares.txt) White D7 kills. Black E7 in this setup gives Black a defense at D7 or D6. |
 | [Open ends](examples/open_ends.txt) | Black C12 starts a defense along three sides, with the right wall five points shorter than the left. |
@@ -118,6 +119,15 @@ The [5×5 proof](FIVE_SQUARE.md) also handles the shared center.
 In **Four corner**, Black C6 starts a defense after White E2.
 The [four-column proof](FOUR_COLUMNS.md) shows how to live even
 when both ends of the rectangle have been disturbed.
+
+**[Private seventeen](docs/private-seventeen.png)** has the same 289-point interior as **Open
+seventeen**. Now 268 points already contain White stones. White C3
+leaves C4 private. To cover B2, secure B3 or C2. To cover S2, secure
+S3 or R2. Answer a threat to a fresh pair by taking its mate, then
+fill Black's liberties once both pairs are secured. The same
+[matching proof](RULES.md#pairing-the-escape-points-and-the-private-eye)
+works in a [529-point chamber](examples/private_twenty_three.txt)
+on a 25×25 board.
 
 **Private eye** is a 20-point invaded rectangle. White C5 leaves all
 five of Black's liberties untouched. It closes off C4, giving White
@@ -208,7 +218,7 @@ python3 audit_intrusions.py --max-side 23 --jobs 4
 
 GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
 and 3.13 for pushes and pull requests. The project uses only Python's standard
-library. The 148 authored regression cases cover 1184 checks under all eight
+library. The 157 authored regression cases cover 1256 checks under all eight
 symmetries. They measure performance on these specific positions, including
 expected refusals. They cannot estimate accuracy on arbitrary tsumego.
 
@@ -280,7 +290,7 @@ counts include diagrams without a reconstructed legal game history.
 | Size | All grids | Valid setups | Marked inputs | Distinct up to symmetry and color | Unresolved inputs |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 2×2 | 81 | 57 | 176 | 16 | 16 |
-| 3×3 | 19,683 | 12,675 | 78,244 | 5,216 | 44,448 |
+| 3×3 | 19,683 | 12,675 | 78,244 | 5,216 | 44,416 |
 
 The audit checks every submitted proof and compares the solver's results
 across each orbit. It also counts orbits independently by Burnside's lemma
@@ -340,7 +350,7 @@ rejects zero-liberty chains but does not reconstruct a legal move history.
 | Continue nakade | Empty leaves around an existing invading center | The star capture invariant still holds. |
 | Bulky five or rabbity six | The hub of a square with one or two extra arms | The sealed chamber has two paths from the hub to the opposite corner. |
 | Connected invasion | A hub or arm that guarantees access to every remaining vacancy | A defensive capture can leave only a previously proved shape, in chambers of up to seven points. |
-| Private eye | Join or extend the invaders to seal off a private liberty | One invading chain covers every reachable vacancy and retains private space beyond the target's reach. |
+| Private eye | Join or extend the invaders to protect a private eye | The invasion covers every reachable vacancy and every point in one private component. Disjoint pairs can establish the missing contacts. |
 | Liberty race | A vital point of a supported chamber shape | Every outside chain has enough liberties to outlast the capture bound. |
 | Shared liberties | A target liberty touching a living attacker | An independently secure wall seals all exits and leaves at most one small internal eye. |
 | Advance a wall | A point adjoining certified stones | The entire reachable space can be closed except for at most two adjacent points. |

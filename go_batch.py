@@ -159,10 +159,16 @@ def print_batch(batch: dict) -> None:
         labels = []
         if report.get("reply_certificate"):
             labels.append("Defender can respond at " + " or ".join(report["reply_certificate"]))
+        capture = report.get("capture_certificate")
+        if capture and capture.get("pairs"):
+            labels.append(", ".join(f"{p} via {'/'.join(qs)}" for p, qs in capture["pairs"].items()))
         for plan in report.get("defense_plans", []):
             labels.append(f"Defend at {plan['response']} unless blocked by {'/'.join(plan['blocked_by'])}")
         for proof in report["moves"]:
             label = proof["move"]
+            if proof.get("pairs"):
+                routes = [f"{p} via {'/'.join(qs)}" for p, qs in proof["pairs"].items()]
+                label += " (" + ", ".join(routes) + ")"
             if proof["rule"] in engine.MIAI_RULES:
                 label += " (respond at " + " or ".join(proof["eyespace"]) + ")"
             if proof.get("finishes"):

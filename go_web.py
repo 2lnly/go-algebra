@@ -118,12 +118,14 @@ def preview(diagram: Diagram, proof: dict) -> dict:
             from go_first_attack import protected
 
             result["intruder"] = board.coord(next(p for p in protected(grid) if board.cells[p] != "."))
-    if proof["rule"] == "private-eye":
-        from go_enclosure import reachable
+    if proof["rule"] in {"private-eye", "pair-private"}:
+        from go_algebra import target_chain
+        from go_dominance import witness_space
+        from go_formats import assignments_from_json
 
-        target = next(chain for chain in after.chains() if chain.stones == diagram.target)
-        shared = reachable(after, target)
-        private = after.empty_in(points_from_json(board, proof["eyespace"])) - shared
+        pairs = assignments_from_json(board, proof["pairs"]) if proof.get("pairs") else ()
+        shared, private = witness_space(board, target_chain(diagram), points_from_json(board, proof["eyespace"]),
+                                        board.point(proof["move"]), pairs)
         result["private"] = [board.coord(p) for p in sorted(private)]
         result["shared"] = [board.coord(p) for p in sorted(shared)]
     if proof["rule"] == "miai-separator":

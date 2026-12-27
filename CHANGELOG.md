@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.33.0
+
+- Fix a gap in the private-eye proof. A private component can contain
+  points that do not touch the invasion. The direct rule now requires
+  full coverage of at least one such component. Recheck older proofs
+  with the updated verifier.
+- Match disjoint pairs to the missing contacts inside the private
+  eye and along the target's escape routes. Support both turns,
+  including the three-pair example in Private triple.
+- Find White C3 in Private seventeen, leaving all 19 Black liberties
+  untaken. Check this construction for every board size from 6 to 25.
+
 ## 0.32.0
 
 - Allow pre-existing intruders inside protected pockets for two and

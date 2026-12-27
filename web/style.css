@@ -91,6 +91,7 @@ select { max-width: 100%; padding: 6px; background: none; font: bold 25px Georgi
 #links button[aria-pressed=true] { background: #13594c; color: white }
 #link-map p, #link-map a { font-size: 13px; line-height: 1.55; margin: 8px 0 }
 #link-map a { color: var(--green); text-underline-offset: 3px }
+#private-proof { display: inline-block; margin-top: 10px; color: var(--green); font-size: 13px; text-underline-offset: 3px }
 #sectors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin-bottom: 10px }
 #sectors button { justify-content: space-between; padding: 8px; font-size: 13px; gap: 3px }
 #sectors button:last-child { grid-column: 1 / -1 }

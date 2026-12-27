@@ -636,8 +636,12 @@ the proposed opening from the vacant points when applicable.
 
 Flood every empty component touching the target. Call their union
 `P`. It must be nonempty and every point in it must touch `A`. The
-remaining vacant set `Q` must also be nonempty. Each component of
-`Q` is bounded only by `A` and possibly the board edge.
+remaining vacancies are private. Choose one connected component
+`Q` among them. It is bounded only by `A` and possibly the board
+edge. **Every point of Q must touch A.** An uncovered point could
+let the defender retain a liberty while occupying every adjacent
+point of the invading chain. This would remove the private liberty
+needed by the proof.
 
 While the target lives it needs a liberty in `P`, which is therefore
 also a liberty of `A`. The defender cannot fill a private component's
@@ -655,6 +659,41 @@ In `private_eye.txt`, White C5 isolates C4 in a 4×5 invaded chamber.
 Black still has all five liberties B6 through F6. White shares every
 one and can keep C4 open. Filling C4 in the starting diagram would
 remove the reason this proof works.
+
+### Pairing the escape points and the private eye
+
+`pair-private` and `paired-private` extend the argument to deeper
+vacancies. Keep the same P and a chosen Q. For each point of their
+union that does not touch A, assign two neighboring empty points
+that already touch A. The pairs must be disjoint. The two endpoints
+necessarily lie in the same component as the point they protect.
+The generator uses a bipartite matching with two copies of each
+uncovered point. The verifier checks the supplied pairs directly.
+
+Before each defending turn, both points of every fresh pair are
+liberties of A. If one is taken, claim its mate. Otherwise claim
+either point of any fresh pair. Each claimed point joins A, and
+the next untouched pair supplies two liberties. The last such play
+leaves every residual point of P and Q touching A. If T is still
+alive it has a liberty in P, which also protects A.
+
+At least one point of Q remains outside A. If Q needed a pair, each
+originally uncovered point is outside all pairs and stays outside A.
+If it needed none, A never plays there. Any residual component in Q
+completely filled with enemy stones loses those stones when enclosed.
+Thus at least one private vacancy remains and the shared-liberty
+argument applies. The proof needs at most one play per pair, then
+at most |P| further attacks. A supplied attacker-first move must
+first connect the invading chains. With the defender to play, A must
+already be connected.
+
+In [Deep corner](examples/deep_corner.txt), Q consists of A5, B5 and
+A4. Its inner point A5 has no contact with White. White must first
+secure B5 or A4, answering a threat to either by taking the other.
+In [Private seventeen](examples/private_seventeen.txt), White C3
+seals C4 and leaves nineteen reachable points. B2 needs a connection
+via B3 or C2, and S2 needs S3 or R2. Taking one point from each pair
+secures both ends before White fills the remaining liberties.
 
 ## Shared liberties against an independent wall
 

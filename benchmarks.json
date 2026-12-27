@@ -1,6 +1,15 @@
 {
   "description": "Authored structural regressions, not a representative tsumego strength benchmark.",
   "cases": [
+    {"id":"private-seventeen","file":"examples/private_seventeen.txt","target":"A19","turn":"O","status":"PROVEN_KILL_MOVE","moves":["C3"]},
+    {"id":"private-twenty-three","file":"examples/private_twenty_three.txt","target":"A25","turn":"O","status":"PROVEN_KILL_MOVE","moves":["C3"]},
+    {"id":"private-frame","file":"examples/private_frame.txt","target":"A6","turn":"O","status":"PROVEN_KILL_MOVE","moves":["C3"]},
+    {"id":"private-bridge","file":"examples/private_bridge.txt","target":"A1","turn":"O","status":"PROVEN_KILL_MOVE","moves":["E4"]},
+    {"id":"private-triple","file":"examples/private_triple.txt","target":"A1","turn":"O","status":"PROVEN_KILL_MOVE","moves":["D3"]},
+    {"id":"private-routes","file":"examples/private_routes.txt","target":"A1","turn":"X","status":"FORCED_CAPTURE","moves":[]},
+    {"id":"join-corners","file":"examples/join_corners.txt","target":"A1","turn":"O","status":"PROVEN_KILL_MOVE","moves":["B3"]},
+    {"id":"paired-corners","file":"examples/paired_corners.txt","target":"A1","turn":"X","status":"FORCED_CAPTURE","moves":[]},
+    {"id":"deep-corner","file":"examples/deep_corner.txt","target":"A1","turn":"X","status":"FORCED_CAPTURE","moves":[]},
     {"id":"defended-link","file":"examples/defended_link.txt","target":"A9","turn":"O","status":"FORCED_LIFE","moves":[]},
     {"id":"occupied-pocket","file":"examples/occupied_pocket.txt","target":"A9","turn":"X","status":"PROVEN_MIAI_MOVE","moves":["C7","G7","C6","G6","E3"]},
     {"id":"occupied-pocket-attack","file":"examples/occupied_pocket.txt","target":"A9","turn":"O","status":"FORCED_LIFE","moves":[]},

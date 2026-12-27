@@ -128,16 +128,22 @@ def assign(board: Board, zone: Enclosure, move: int | None) -> Assignments:
 
 def verify_pairs(board: Board, zone: Enclosure, move: int | None, pairs: Assignments) -> bool:
     """Check the supplied edges and disjointness without performing a matching."""
-    from go_algebra import adjacency
-
     if move is not None and move not in zone.ports:
         return False
-    required = demands(board, zone, move)
+    return verify_cover(board, demands(board, zone, move), zone.ports - {move}, pairs)
+
+
+def verify_cover(board: Board, required: frozenset[int], ports: frozenset[int], pairs: Assignments) -> bool:
+    """Check two distinct neighboring ports per demand, with no reuse."""
+    from go_algebra import adjacency
+
     if not required or len(pairs) != len(required) or {p for p, _ in pairs} != required:
         return False
-    available = set(zone.ports) - {move}
+    available = set(ports)
     for point, pair in pairs:
-        if len(pair) != 2 or not pair <= available or not pair.issubset(adjacency(board.size)[point]):
+        if (type(point) is not int or not isinstance(pair, frozenset)
+                or any(type(p) is not int for p in pair) or len(pair) != 2
+                or not pair <= available or not pair <= set(adjacency(board.size)[point])):
             return False
         available -= pair
     return True

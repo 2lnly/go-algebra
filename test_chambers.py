@@ -40,7 +40,14 @@ class Chambers(unittest.TestCase):
         board = Board.parse(".OOOO\nOOOOO\nO.X.O\nOO.OO\nOOOOO")
         d = Diagram(board, board.component(board.point("C3")), "O")
         self.assertTrue(certify_life(board, "O")[0].chains)
-        self.assertEqual(find_moves(d).status, "UNRESOLVED")
+        # Only A5 is private. This supports the one-eye race but cannot
+        # establish an independent living wall without the shared space.
+        result = find_moves(d)
+        self.assertEqual(result.status, "PROVEN_KILL_MOVE")
+        self.assertEqual({m.rule for m in result.moves}, {"private-eye"})
+        self.assertTrue(all(m.support is None for m in result.moves))
+        filled = replace(d, board=Board(5, "O" + board.cells[1:]))
+        self.assertEqual(find_moves(filled).status, "UNRESOLVED")
 
     def test_separate_inside_eyes_are_not_a_small_chamber(self):
         board = Board.parse("XXXXXOO\nX.X.XOO\nXXXXXOO\n.....OO\nOOOOOOO\nO.O.OOO\nOOOOOOO")

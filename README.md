@@ -1,6 +1,6 @@
 # Go Algebra Lab
 
-Version 0.18.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.19.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 A mathematical Go life/death rule engine with **no move-sequence search,
 neural networks, training data, or learned evaluations**.
@@ -12,6 +12,12 @@ unsupported positions return `UNRESOLVED`. It also retains static life analysis
 and a symmetry explorer.
 
 ### Beyond seven points
+
+**Private eye** is a 20-point invaded rectangle. White C5 leaves all
+five of Black's liberties untouched. It closes off C4, giving White
+one private eye. Each Black liberty is also a White liberty, so White
+can safely fill them. [The proof](RULES.md#one-private-eye-and-shared-liberties)
+works regardless of the chamber's size.
 
 Try **Four bays** for a single 115-point region. Black B11 starts a
 [strip](RULES.md#making-eyes-along-strips). Try C12 to close an eye.
@@ -119,7 +125,7 @@ python3 audit_small.py
 
 GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
 and 3.13 for pushes and pull requests. The project uses only Python's standard
-library. The 82 authored regression cases cover 656 checks under all eight
+library. The 88 authored regression cases cover 704 checks under all eight
 symmetries. They measure performance on these specific positions, including
 expected refusals. They cannot estimate accuracy on arbitrary tsumego.
 
@@ -133,7 +139,7 @@ counts include diagrams without a reconstructed legal game history.
 | Size | All grids | Valid setups | Marked inputs | Distinct up to symmetry and color | Unresolved inputs |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 2×2 | 81 | 57 | 176 | 16 | 16 |
-| 3×3 | 19,683 | 12,675 | 78,244 | 5,216 | 45,952 |
+| 3×3 | 19,683 | 12,675 | 78,244 | 5,216 | 44,640 |
 
 The audit checks every submitted proof and compares the solver's results
 across each orbit. It also counts orbits independently by Burnside's lemma
@@ -192,6 +198,7 @@ rejects zero-liberty chains but does not reconstruct a legal move history.
 | Continue nakade | Empty leaves around an existing invading center | The star capture invariant still holds. |
 | Bulky five or rabbity six | The hub of a square with one or two extra arms | The sealed chamber has two paths from the hub to the opposite corner. |
 | Connected invasion | A hub or arm that guarantees access to every remaining vacancy | A defensive capture can leave only a previously proved shape, in chambers of up to seven points. |
+| Private eye | Join or extend the invaders to seal off a private liberty | One invading chain covers every reachable vacancy and retains private space beyond the target's reach. |
 | Liberty race | A vital point of a supported chamber shape | Every outside chain has enough liberties to outlast the capture bound. |
 | Shared liberties | A target liberty touching a living attacker | An independently secure wall seals all exits and leaves at most one small internal eye. |
 | Advance a wall | A point adjoining certified stones | The entire reachable space can be closed except for at most two adjacent points. |

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.19.0
+
+- Prove captures inside invaded chambers of any size when one chain
+  controls the target's escape space and keeps a private eye.
+- Distinguish private from shared points in the preview. Add 9-, 12-
+  and 20-point examples, including a move that leaves all five target
+  liberties untouched.
+- Verify the defender-first result independently. The exhaustive 3×3
+  audit resolves 1,312 more marked positions.
+
 ## 0.18.0
 
 - Prove life along a straight strip of any length. Require either a

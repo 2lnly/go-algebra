@@ -126,7 +126,10 @@ class WallSweep(unittest.TestCase):
         points = base.board.empty_in(base.board.boundary(base.target))
         self.assertEqual(len(points), 28)
         self.assertCountEqual(move["eyespace"], [base.board.coord(p) for p in points])
-        self.checked(replace(base, ko=base.board.point("F6")), "UNRESOLVED")
+        blocked = self.checked(replace(base, ko=base.board.point("F6")), "PROVEN_KILL_MOVE")
+        self.assertEqual({m["rule"] for m in blocked["moves"]}, {"private-eye"})
+        self.assertNotIn("F6", {m["move"] for m in blocked["moves"]})
+        self.assertEqual(len(blocked["moves"]), 30)
 
     def test_anchor_requires_both_new_life_and_complete_capture_area(self):
         base = puzzle("inner_wall", "A11")

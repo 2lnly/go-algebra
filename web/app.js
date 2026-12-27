@@ -30,6 +30,7 @@ const rules = {
   "pair-wall": "Secure one point per pair",
   "pair-pocket": "Pair the routes and close one small eye",
   "pair-race": "Secure the routes before the wall falls",
+  "private-eye": "Keep a private eye",
 };
 let puzzle, examples, report, tool = "target", choice = 0, preview = false, revision = 0;
 let dialogSession = 0;
@@ -132,6 +133,8 @@ function draw() {
     else if (view?.captured.includes(name)) mark = "removed";
     else if (name === puzzle.target) mark = "target";
     else if (name === move) mark = preview ? "played" : "move";
+    else if (view?.private?.includes(name)) mark = "potential";
+    else if (view?.shared?.includes(name)) mark = "enclosure";
     else if (strip && name === strip.edge[stripStep]) mark = "potential";
     else if (strip && name === strip.backing[stripStep]) mark = "selected-response";
     else if (strip?.edge.includes(name)) mark = "edge";
@@ -173,6 +176,7 @@ function draw() {
   if (pocket) changes.push("Green rings show the pockets sealed by " + pocket + ". The response is still empty.");
   else if (eyes.size) changes.push("Green dots show vital regions.");
   if (sweep.size) changes.push("Rings mark the area to close.");
+  if (view?.private) changes.push("Green marks the private space. The other rings are shared escape points.");
   if (strip) changes.push("The green ring closes the eye. If blocked, extend at the blue square.");
   if (pairPoint) changes.push("Blue squares show two routes to the ring at " + pairPoint + ".");
   if (neighbor) changes.push("The blue ring marks neighbor " + neighbor + ".");
@@ -305,6 +309,7 @@ function render(message = "") {
   if (triple) evidence.push("Each row leaves at least three ways to finish.");
   if (four) evidence.push("At least two neighbors, three anchors per neighbor and four finishes per anchor.");
   if (strips) evidence.push(strips.length === 1 ? "One eye is already secure." : "One starting strip and three disjoint reserves.");
+  if (view?.private) evidence.push("Private space · " + view.private.join(", ") + " · " + view.shared.length + " shared points");
   if (view?.eyes.length) evidence.push("Vital regions · " + view.eyes.map(group => group.join(", ")).join(" / "));
   if (view?.captured.length) evidence.push("Captured · " + view.captured.join(", "));
   if (!evidence.length && move?.eyespace.length) evidence.push(move.eyespace.length > 10 ?

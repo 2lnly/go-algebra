@@ -477,6 +477,38 @@ if some wall chain were the first to fall, the chamber argument up to that
 moment would already bound the number of outside plays below the number
 needed to capture it. A tie supplies no proof.
 
+### One private eye and shared liberties
+
+Take a sealed chamber of **any** size containing invading stones.
+Apply the full-area history guard and require independent pass-life for
+any exterior wall. For `private-eye`, a proposed opening must touch all
+invading chains, joining them into a single chain `A`. For
+`dominant-invader` the defender moves first, and `A` must already be
+connected. The following test uses the original graph, removing only
+the proposed opening from the vacant points when applicable.
+
+Flood every empty component touching the target. Call their union
+`P`. It must be nonempty and every point in it must touch `A`. The
+remaining vacant set `Q` must also be nonempty. Each component of
+`Q` is bounded only by `A` and possibly the board edge.
+
+While the target lives it needs a liberty in `P`, which is therefore
+also a liberty of `A`. The defender cannot fill a private component's
+last vacancy. Doing so would capture nothing and leave a connected
+group with no liberties. Conversely a play in `P` cannot capture
+`A` because a liberty in `Q` remains. Thus the invader cannot be
+the first chain captured.
+
+Keep taking liberties of the target. Each attack joins `A` and
+permanently occupies a fresh point in `P`. Removing detached defenders
+can only reopen other points there. The marked chain must be captured
+within `|P|` more attacks. Permanent growth excludes internal repetition.
+
+In `private_eye.txt`, White C5 isolates C4 in a 4×5 invaded chamber.
+Black still has all five liberties B6 through F6. White shares every
+one and can keep C4 open. Filling C4 in the starting diagram would
+remove the reason this proof works.
+
 ## Shared liberties against an independent wall
 
 `shared-liberties` also handles targets with no sealed chamber. Let

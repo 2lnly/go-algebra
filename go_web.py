@@ -100,6 +100,14 @@ def preview(diagram: Diagram, proof: dict) -> dict:
             if empty and empty <= liberties:
                 eyes.append([after.coord(point) for point in sorted(empty)])
     result = {"rows": after.rows(), "eyes": eyes, "captured": captured}
+    if proof["rule"] == "private-eye":
+        from go_enclosure import reachable
+
+        target = next(chain for chain in after.chains() if chain.stones == diagram.target)
+        shared = reachable(after, target)
+        private = after.empty_in(points_from_json(board, proof["eyespace"])) - shared
+        result["private"] = [board.coord(p) for p in sorted(private)]
+        result["shared"] = [board.coord(p) for p in sorted(shared)]
     if proof["rule"] == "miai-separator":
         from go_double_cut import eye_components
 

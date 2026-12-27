@@ -1,6 +1,6 @@
 # Go Algebra Lab
 
-Version 0.21.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.22.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 A mathematical Go life/death rule engine with **no move-sequence search,
 neural networks, training data, or learned evaluations**.
@@ -19,6 +19,14 @@ to compare the short and long cases. The [rectangle proof](RECTANGLES.md)
 uses the positions of three corners and requires all four sides to be
 stones of the same target chain. C18 starts a strategy. It takes further
 moves to make the two eyes.
+
+For rectangles at least 6×5 in either orientation, **only the outer
+two layers have to be clear**. Try **Solid center** and select
+**Show the required empty points**. See the [marked board](docs/solid-center.png).
+All 25 central points can be
+opposing stones. **Mixed center** includes friendly stones as well.
+In **Blocked ring** just one more enemy stone interrupts the perimeter
+and the solver withholds this proof.
 
 **Private eye** is a 20-point invaded rectangle. White C5 leaves all
 five of Black's liberties untouched. It closes off C4, giving White
@@ -135,7 +143,7 @@ python3 audit_rectangles.py
 
 GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
 and 3.13 for pushes and pull requests. The project uses only Python's standard
-library. The 95 authored regression cases cover 760 checks under all eight
+library. The 99 authored regression cases cover 792 checks under all eight
 symmetries. They measure performance on these specific positions, including
 expected refusals. They cannot estimate accuracy on arbitrary tsumego.
 
@@ -225,7 +233,7 @@ rejects zero-liberty chains but does not reconstruct a legal move history.
 | Three gates | Overlapping sets of three separating points | At least two responses remain before opposition and each has at least three possible finishes. |
 | Four gates | An adjacent pair linked to the target by an anchor | Enough neighbors, anchors and finishes survive interference to secure two vital regions. |
 | Edge strips | The first point in a row backing a line of liberties | Each block of the next closing point leaves the extension free. A second eye is protected or has three reserve strips. |
-| Empty rectangle | A point next to the corner of a sealed rectangle | A long first eye splits into two. A short eye leaves room for another strip or a connection. |
+| Rectangle | A point next to the corner of a sealed rectangle | A long first eye splits into two. A short eye leaves room for another strip or a connection. In large chambers only the outer two layers need to be vacant. |
 | Star nakade | The center of an eyespace graph `K1,k`, with 2–4 leaves | The chamber is sealed, its leaves are target liberties, and the wall is secure. |
 | Small-eye capture | Points in a sealed one- or two-point chamber | The decreasing-size capture theorem applies. |
 | Square-four capture | Corners of a sealed four-cycle | The square-four theorem applies with a safe outside wall. |

@@ -101,10 +101,12 @@ def preview(diagram: Diagram, proof: dict) -> dict:
                 eyes.append([after.coord(point) for point in sorted(empty)])
     result = {"rows": after.rows(), "eyes": eyes, "captured": captured}
     if proof["rule"] == "rectangle-life":
-        from go_rectangle import rows
+        from go_rectangle import required_points, rows
 
         frame = tuple(board.point(p) for p in proof["frame"])
-        result["rectangle"] = [[board.coord(p) for p in row] for row in rows(board, frame)]
+        grid = rows(board, frame)
+        result["rectangle"] = [[board.coord(p) for p in row] for row in grid]
+        result["required"] = [board.coord(p) for p in sorted(required_points(grid))]
     if proof["rule"] == "private-eye":
         from go_enclosure import reachable
 

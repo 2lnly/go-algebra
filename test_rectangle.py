@@ -7,7 +7,7 @@ from unittest.mock import patch
 from go_algebra import Board, Diagram, move_report, permutation, play_once
 from go_formats import export_sgf, verify_bundle
 from go_web import preview
-from go_rectangle import rectangle_plans, rows, verify_rectangle
+from go_rectangle import rectangle_plans, required_points, rows, verify_rectangle
 
 
 def chamber(height=7, width=5, color="X"):
@@ -23,6 +23,20 @@ def frame_for(board, h, d):
 
 
 class RectanglePlans(unittest.TestCase):
+    def test_editor_only_marks_required_points(self):
+        d = chamber(9, 9)
+        cells = list(d.board.cells)
+        for row in range(3, 8):
+            for col in range(3, 8):
+                cells[row * 11 + col] = "O"
+        d = replace(d, board=Board(11, "".join(cells)))
+        proof = move_report(d)["moves"][0]
+        view = preview(d, proof)
+        self.assertEqual(len(view["required"]), 56)
+        self.assertEqual(set(view["required"]),
+                         {d.board.coord(i) for i, cell in enumerate(cells) if cell == "."})
+        self.assertIn("56 points", proof["reason"])
+
     def test_report_verifies_without_generating_an_opposing_position(self):
         d = chamber()
         with patch("go_algebra.play_once", wraps=play_once) as plays:
@@ -90,11 +104,11 @@ class RectanglePlans(unittest.TestCase):
                     for move, frame in expected.items():
                         self.assertTrue(verify_rectangle(diagram, move, frame))
 
-    def test_require_empty_interior_and_all_four_walls_on_one_chain(self):
+    def test_require_empty_strips_and_four_walls_on_one_chain(self):
         base = chamber()
         board = base.board
         move, frame = next(iter(rectangle_plans(base).items()))
-        for coordinate, color in (("D5", "O"), ("D5", "X"), ("D9", "."), ("D9", "O")):
+        for coordinate, color in (("E5", "O"), ("C5", "X"), ("D9", "."), ("D9", "O")):
             cells = list(board.cells)
             cells[board.point(coordinate)] = color
             changed = Board(board.size, "".join(cells))
@@ -107,7 +121,7 @@ class RectanglePlans(unittest.TestCase):
             other = Board.parse("\n".join(lines))
             self.assertFalse(rectangle_plans(Diagram(other, other.component(other.point("A1")))))
 
-    def test_history_applies_to_the_entire_chamber_and_ko_to_the_opening(self):
+    def test_history_applies_to_the_strips_and_ko_to_the_opening(self):
         diagram = chamber()
         board = diagram.board
         plans = rectangle_plans(diagram)
@@ -117,7 +131,7 @@ class RectanglePlans(unittest.TestCase):
         self.assertFalse(verify_rectangle(restricted, move, frame))
         for color, allowed in (("X", False), ("O", True)):
             past = list(board.cells)
-            past[board.point("D5")] = color
+            past[board.point("E5")] = color
             restricted = replace(diagram, forbidden=frozenset({"".join(past)}))
             self.assertEqual(bool(rectangle_plans(restricted)), allowed)
             self.assertEqual(verify_rectangle(restricted, move, frame), allowed)
@@ -137,6 +151,77 @@ class RectanglePlans(unittest.TestCase):
             self.assertFalse(verify_rectangle(base, move, forged))
         with patch("go_rectangle.rectangle_plans", side_effect=AssertionError("Unexpected solve")):
             self.assertTrue(verify_rectangle(base, move, frame))
+
+
+class OccupiedCore(unittest.TestCase):
+    def test_exact_empty_and_history_requirements_for_each_point(self):
+        for h, d in ((6, 3), (6, 4), (5, 5), (6, 5), (9, 9)):
+            base = chamber(h, d)
+            frame = frame_for(base.board, h, d)
+            grid = rows(base.board, frame)
+            move = grid[0][1]
+            required = required_points(grid)
+            for i, row in enumerate(grid, 1):
+                for j, p in enumerate(row, 1):
+                    allowed = h >= 6 and d >= 5 and 3 <= i <= h-2 and 3 <= j <= d-2
+                    with self.subTest(size=(h, d), point=(i, j)):
+                        self.assertEqual(p not in required, allowed)
+                        cells = list(base.board.cells)
+                        cells[p] = "O"
+                        occupied = replace(base, board=Board(base.board.size, "".join(cells)))
+                        self.assertEqual(verify_rectangle(occupied, move, frame), allowed)
+                        cells[p] = "X"
+                        changed = Board(base.board.size, "".join(cells))
+                        friendly = Diagram(changed, changed.component(0))
+                        self.assertEqual(verify_rectangle(friendly, move, frame), allowed)
+                        past = replace(base, forbidden=frozenset({"".join(cells)}))
+                        self.assertEqual(verify_rectangle(past, move, frame), allowed)
+                        self.assertEqual(move in rectangle_plans(past), allowed)
+
+    def test_fully_invaded_core_in_both_colors_and_all_symmetries(self):
+        for color in "XO":
+            base = chamber(9, 9, color)
+            board = base.board
+            cells = list(board.cells)
+            for row in range(3, 8):
+                for col in range(3, 8):
+                    cells[row * board.size + col] = "O" if color == "X" else "X"
+            occupied = replace(base, board=Board(board.size, "".join(cells)))
+            original = rectangle_plans(base)
+            self.assertEqual(len(original), 8)
+            for symmetry in range(8):
+                diagram = occupied.transformed(symmetry)
+                mapping = permutation(board.size, symmetry)
+                expected = {mapping[p] for p in original}
+                plans = rectangle_plans(diagram)
+                self.assertEqual(set(plans), expected)
+                for move, frame in plans.items():
+                    self.assertEqual(len(required_points(rows(diagram.board, frame))), 56)
+                    self.assertTrue(verify_rectangle(diagram, move, frame))
+            report = move_report(occupied)
+            self.assertEqual(report["status"], "PROVEN_RECTANGLE_MOVE")
+            self.assertEqual(verify_bundle(report, expected=occupied)["claims_verified"], 8)
+
+    def test_mixed_islands_isolated_vacancy_and_unrelated_history(self):
+        diagram = chamber(9, 9)
+        board = diagram.board
+        cells = list(board.cells)
+        past = list(board.cells)
+        for row in range(3, 8):
+            for col in range(3, 8):
+                p = row * board.size + col
+                cells[p] = "O" if row < 5 else "X"
+                past[p] = "X"
+        center = board.point("F6")
+        cells[center] = "."
+        mixed = replace(diagram, board=Board(board.size, "".join(cells)),
+                        forbidden=frozenset({"".join(past)}))
+        self.assertEqual(mixed.board.component(center), {center})
+        self.assertEqual(rectangle_plans(mixed), rectangle_plans(diagram))
+        for move, frame in rectangle_plans(diagram).items():
+            self.assertTrue(verify_rectangle(mixed, move, frame))
+        past[board.point("C6")] = "X"
+        self.assertFalse(rectangle_plans(replace(mixed, forbidden=frozenset({"".join(past)}))))
 
 
 class RectangleGeometry(unittest.TestCase):
@@ -177,7 +262,7 @@ class RectangleGeometry(unittest.TestCase):
             g = rows(board, frame_for(board, h, d))
             w, v, u = g[0][-3:]
             inner, upper, end = g[1][-3:]
-            escape, backing, _ = g[2][-3:]
+            required = required_points(g)
             edge = {row[-1] for row in g[2:]}
             for length in range(1, min(h - 2, 4) + 1):
                 wall = diagram.target | {row[1] for row in g[:length]} | {g[length][0]}
@@ -187,17 +272,24 @@ class RectangleGeometry(unittest.TestCase):
                 self.assert_pocket(board, wall | {upper, v}, edge | {end, u})
                 self.assert_pocket(board, wall | {upper, w}, edge | {end, u, v})
                 self.assert_pocket(board, wall | {inner, w}, edge | {end, u, v, upper})
-                self.assert_pocket(board, wall | {inner, v}, edge | {end, u, upper})
                 if d == 4:
                     self.assertIn(w, wall)
                     continue
-                self.assertIn(escape, board.boundary({backing}))
-                self.assertIn(escape, board.boundary({inner}))
                 self.assertIn(g[0][1], wall)
                 self.assertEqual(g[1][1] in wall, length >= 2)
-                for c in range(d - 4, 1, -1):
-                    self.assertLessEqual({g[0][c], g[1][c-1]}, board.boundary({g[1][c]}))
-                    self.assertIn(g[0][c], board.boundary(wall))
+                # Every possible top cap closes the whole right edge,
+                # V, and the top row strictly to the right of that cap.
+                for c in range(1, d - 2):
+                    cap = g[0][c]
+                    connection = set(g[1][c:d-2]) | {cap}
+                    pocket = edge | {end, upper} | set(g[0][c+1:])
+                    self.assertLessEqual(connection | pocket, required)
+                    self.assert_pocket(board, wall | connection, pocket)
+                    if c >= 2:
+                        choices = {cap, g[1][c-1]}
+                        self.assertLessEqual(choices, board.boundary({g[1][c]}))
+                        self.assertLessEqual(choices, required)
+                        self.assertIn(cap, board.boundary(wall))
 
     def test_five_rows_after_the_four_cell_cap(self):
         for d in (4, 5):

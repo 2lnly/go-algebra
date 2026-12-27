@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.22.0
+
+- Strengthen the rectangle proof for chambers at least 6×5 in either
+  orientation. A connection along the second row removes the need for
+  any open point in the center. Clear only the outer two layers of
+  existing stones and prior friendly occupation.
+- Show the required points in the editor. Add solid and mixed centers
+  and a blocked perimeter where this proof correctly abstains.
+
 ## 0.21.0
 
 - Extend the strip argument to an opposing stone on the first edge

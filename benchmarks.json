@@ -1,6 +1,10 @@
 {
   "description": "Authored structural regressions, not a representative tsumego strength benchmark.",
   "cases": [
+    {"id":"solid-center","file":"examples/solid_center.txt","target":"A11","turn":"X","status":"PROVEN_RECTANGLE_MOVE","moves":["C10","J10","B9","K9","B3","K3","C2","J2"]},
+    {"id":"mixed-center","file":"examples/mixed_center.txt","target":"A11","turn":"X","status":"PROVEN_RECTANGLE_MOVE","moves":["C10","J10","B9","K9","B3","K3","C2","J2"]},
+    {"id":"invaded-rectangle","file":"examples/invaded_rectangle.txt","target":"A9","turn":"X","status":"PROVEN_RECTANGLE_MOVE","moves":["C8","E8","C2","E2"]},
+    {"id":"blocked-ring","file":"examples/blocked_ring.txt","target":"A11","turn":"X","status":"UNRESOLVED","moves":[]},
     {"id":"invaded-bays","file":"examples/invaded_bays.txt","target":"A13","turn":"X","status":"PROVEN_STRIP_MOVE","moves":["B11","H11","B3","H3"]},
     {"id":"one-intruder","file":"examples/one_intruder.txt","target":"A13","turn":"X","status":"PROVEN_STRIP_MOVE","moves":["B11","H11","M11","B3","F3","H3","M3"]},
     {"id":"deep-rectangle","file":"examples/deep_rectangle.txt","target":"A9","turn":"X","status":"PROVEN_RECTANGLE_MOVE","moves":["C8","E8","C2","E2"]},

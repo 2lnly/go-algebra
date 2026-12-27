@@ -90,6 +90,7 @@ function draw() {
   const strip = view && report.moves[choice].strips?.[stripIndex];
   const rectangle = view?.rectangle;
   const length = Number($("length").value);
+  const ring = rectangle && $("show-ring").checked ? new Set(view.required) : null;
   const prefix = rectangle?.slice(0, length);
   const edge = new Set(prefix?.map(row => row[0]));
   const backing = new Set(prefix?.map(row => row[1]));
@@ -141,6 +142,7 @@ function draw() {
     else if (name === move) mark = preview ? "played" : "move";
     else if (view?.private?.includes(name)) mark = "potential";
     else if (view?.shared?.includes(name)) mark = "enclosure";
+    else if (ring?.has(name)) mark = "ring-point";
     else if (edge.has(name)) mark = "potential";
     else if (backing.has(name)) mark = "backing";
     else if (rectangle?.[length]?.[0] === name) mark = "finish";
@@ -188,7 +190,8 @@ function draw() {
   if (sweep.size) changes.push("Rings mark the area to close.");
   if (view?.private) changes.push("Green marks the private space. The other rings are shared escape points.");
   if (strip) changes.push("The green ring closes the eye. If blocked, extend at the blue square.");
-  if (rectangle) changes.push("Green rings show the first eye. Blue dots show its backing." +
+  if (ring) changes.push("Green marks the required vacancies other than the opening. The center can contain stones of either color.");
+  else if (rectangle) changes.push("Green rings show the first eye. Blue dots show its backing." +
     (length < rectangle.length ? " Close at the diamond or extend at the square." : ""));
   if (pairPoint) changes.push("Blue squares show two routes to the ring at " + pairPoint + ".");
   if (neighbor) changes.push("The blue ring marks neighbor " + neighbor + ".");
@@ -238,6 +241,7 @@ function render(message = "") {
       stripIndex = 0;
       stripStep = 1;
       $("length").value = 1;
+      $("show-ring").checked = false;
       choice = i;
       render();
       $("choices").children[i].focus({preventScroll:true});
@@ -250,7 +254,10 @@ function render(message = "") {
   $("pocket-map").hidden = !view?.pockets;
   $("strip-map").hidden = !strips;
   $("rectangle-map").hidden = !rectangle;
-  if (rectangle) renderRectangle(rectangle);
+  if (rectangle) {
+    $("ring-toggle").hidden = view.required.length === rectangle.length * rectangle[0].length;
+    renderRectangle(rectangle);
+  }
   if (strips) renderStrip(strips);
   $("gate-map").hidden = !move?.finishes && !four;
   setText("gate-title", four ? "Neighbor, anchor and finish" : "Response and finish");
@@ -326,7 +333,7 @@ function render(message = "") {
   if (triple) evidence.push("Each row leaves at least three ways to finish.");
   if (four) evidence.push("At least two neighbors, three anchors per neighbor and four finishes per anchor.");
   if (strips) evidence.push(strips.length === 1 ? "One eye is already secure." : "One starting strip and three disjoint reserves.");
-  if (rectangle) evidence.push(rectangle.length + " × " + rectangle[0].length + " empty points · All four sides belong to the target");
+  if (rectangle) evidence.push(rectangle.length + " × " + rectangle[0].length + " chamber · All four sides belong to the target");
   if (view?.private) evidence.push("Private space · " + view.private.join(", ") + " · " + view.shared.length + " shared points");
   if (view?.eyes.length) evidence.push("Vital regions · " + view.eyes.map(group => group.join(", ")).join(" / "));
   if (view?.captured.length) evidence.push("Captured · " + view.captured.join(", "));
@@ -399,6 +406,12 @@ function renderRectangle(grid) {
 }
 
 $("length").oninput = () => {
+  $("show-ring").checked = false;
+  preview = true;
+  render();
+};
+
+$("show-ring").onchange = () => {
   preview = true;
   render();
 };
@@ -452,6 +465,7 @@ async function change(next, mode = tool) {
   stripIndex = 0;
   stripStep = 1;
   $("length").value = 1;
+  $("show-ring").checked = false;
   preview = false;
   pairPoint = null;
   report = null;
@@ -585,6 +599,7 @@ $("sgf").onclick = async () => {
   }
 };
 $("preview").onclick = () => {
+  $("show-ring").checked = false;
   pairPoint = null;
   preview = !preview;
   render();

@@ -1,10 +1,12 @@
-"""Two forced eyes inside one empty rectangle surrounded by the target.
+"""Two forced eyes inside a rectangle surrounded by the target.
 
 The frame names three chamber corners in proof orientation. Start at
 row 1, column 2 and build a strip down the left side. A long prefix can
 be divided into two eyes. After a short prefix the remaining sides give
 reserve strips, with a connection around an obstructed corner if needed.
-The rectangular geometry certifies the whole construction.
+In large rectangles only the outer two layers must be clear. The corner
+connection runs along the second row until it can join the top wall.
+Stones of either color in the center cannot cross a completed eye boundary.
 """
 
 from __future__ import annotations
@@ -48,15 +50,27 @@ def rows(board: Board, frame: Frame) -> tuple[tuple[int, ...], ...]:
 
 
 def _sealed(diagram: Diagram, area: frozenset[int], height: int, width: int) -> bool:
-    from go_algebra import history_clear
-
     # An edge of the board cannot substitute for any of the four walls.
     boundary = diagram.board.boundary(area)
-    return (
-        len(boundary) == 2 * (height + width)
-        and boundary <= diagram.target
-        and history_clear(diagram, area)
-    )
+    return len(boundary) == 2 * (height + width) and boundary <= diagram.target
+
+
+def required_points(grid: tuple[tuple[int, ...], ...]) -> frozenset[int]:
+    """The points that must be empty and free of earlier friendly stones."""
+    height, width = len(grid), len(grid[0])
+    if height >= 6 and width >= 5:
+        return frozenset(
+            point for i, row in enumerate(grid)
+            for point in (row if i < 2 or i >= height - 2 else row[:2] + row[-2:])
+        )
+    return frozenset(point for row in grid for point in row)
+
+
+def _clear(diagram: Diagram, grid: tuple[tuple[int, ...], ...]) -> bool:
+    from go_algebra import history_clear
+
+    required = required_points(grid)
+    return all(diagram.board.cells[p] == "." for p in required) and history_clear(diagram, required)
 
 
 def rectangle_plans(diagram: Diagram) -> dict[int, Frame]:
@@ -65,14 +79,24 @@ def rectangle_plans(diagram: Diagram) -> dict[int, Frame]:
     if not diagram.target or board.cells[min(diagram.target)] != diagram.to_play:
         return {}
     plans = {}
-    for area in board.components("."):
-        if len(area) < 18:
+    # The two outer layers are connected. Their empty component has the
+    # exact bounding box even when stones isolate vacancies in the center.
+    for component in board.components("."):
+        if len(component) < 18:
             continue
-        top, bottom = min(area) // board.size, max(area) // board.size
-        columns = {p % board.size for p in area}
+        top, bottom = min(component) // board.size, max(component) // board.size
+        columns = {p % board.size for p in component}
         left, right = min(columns), max(columns)
         height, width = bottom - top + 1, right - left + 1
-        if len(area) != height * width or not _sealed(diagram, area, height, width):
+        # All supported orientations of this box require the same points.
+        if not _supported(max(height, width), min(height, width)):
+            continue
+        start = top * board.size + left
+        down, across = bottom * board.size + left, top * board.size + right
+        corners = (start, down, across) if height >= width else (start, across, down)
+        grid = rows(board, corners)
+        area = frozenset(p for row in grid for p in row)
+        if not _sealed(diagram, area, height, width) or not _clear(diagram, grid):
             continue
         for r, opposite_r in ((top, bottom), (bottom, top)):
             for c, opposite_c in ((left, right), (right, left)):
@@ -85,10 +109,11 @@ def rectangle_plans(diagram: Diagram) -> dict[int, Frame]:
                 ):
                     if _supported(h, w):
                         move = origin + (across - origin) // (w - 1)
+                        frame = (origin, end, across)
                         if move != diagram.ko:
                             # A width-three strip has the same opening
                             # from either of its two starting corners.
-                            plans.setdefault(move, (origin, end, across))
+                            plans.setdefault(move, frame)
     return plans
 
 
@@ -106,4 +131,4 @@ def verify_rectangle(diagram: Diagram, move: int, frame: Frame) -> bool:
     if not _supported(height, width) or move != grid[0][1]:
         return False
     area = frozenset(p for row in grid for p in row)
-    return board.empty_in(area) == area and _sealed(diagram, area, height, width)
+    return _sealed(diagram, area, height, width) and _clear(diagram, grid)

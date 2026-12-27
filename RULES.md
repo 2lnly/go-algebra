@@ -298,12 +298,16 @@ The `strip-life` witness stores both rows in order. In `four_bays.txt`
 the first proposed opening is B11. Close at C12 if available. If C12
 is blocked, take C11 and apply the same rule to the next column.
 
-### Empty rectangles
+### Rectangular chambers
 
 The [rectangle theorem](RECTANGLES.md) handles all empty rectangles
 with one side at least six and the other at least three, plus 4×5
 and 5×5. The four walls must exist and belong to a single target
-chain. No prior position may contain a friendly stone in the chamber.
+chain. For a height of at least six and a width of at least five,
+only the outer two layers must be empty. For other supported dimensions
+the entire chamber must be empty. No required point may have held a
+friendly stone in the supplied history. The center may include enemy
+or friendly stones when all required points lie along the perimeter.
 For smaller rectangles other rules can already prove life or capture.
 
 The `rectangle-life` certificate is the ordered triple of corners

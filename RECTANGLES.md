@@ -1,4 +1,4 @@
-# Two eyes in one initially empty rectangle
+# Two eyes along the boundary of a rectangle
 
 In **Open seventeen**, Black C18 starts a strip along the left wall.
 Close at B17 if possible. If blocked, extend at C17. Repeat down the
@@ -14,19 +14,28 @@ The program never constructs the opposing positions in the proof.
 Let R have rows 1 through h, top to bottom, and columns 1 through d,
 left to right. Assume **h ≥ 6 and d ≥ 3, or h = 5 and d ∈ {4,5}**, allowing
 rotations and reflections. If one side is five and the other is
-longer, use the longer direction as the height. Every point in R
-is empty. Every orthogonal neighbor
+longer, use the longer direction as the height. Every orthogonal neighbor
 outside R exists and is a stone of the same connected friendly target
 T. In particular the proof requires actual stones beyond all four sides.
 Assume suicide is forbidden, the owner of T moves first at (1,2), this
-opening is legal, and no supplied earlier board has a friendly stone
-anywhere in R. The claim is that the owner can force two vital regions
-for T.
+opening is legal, and the following points start empty with no friendly
+occupation in the supplied history.
+
+* When h ≥ 6 and d ≥ 5, use the outer two layers of R. These are rows
+  1, 2, h−1 and h, together with columns 1, 2, d−1 and d. The center
+  can contain stones of either color, or any combination of vacancies
+  and stones consistent with the input rules.
+* In the smaller cases use all of R.
+
+The owner can force two vital regions for T. For example, in
+`solid_center.txt` an opposing 5×5 block occupies the middle of the
+9×9 chamber. All 56 required points are free.
 
 Every future friendly placement here is the first friendly occupation
-of its point. This excludes repetitions of earlier positions, including
-the supplied history. No friendly chain is ever sacrificed. Outside play
-cannot change a rectangle point while T survives.
+of its point. This excludes repetitions in the strategy and the supplied
+history. Each required friendly stone survives. A change to a central
+group cannot occupy an additional boundary point. Once a pocket closes
+all its neighbors are part of the enclosing chain.
 
 ## A strip
 
@@ -141,8 +150,8 @@ An untouched strip makes the second eye by the strip argument. The
 only intersections of footprints are Top with Right, Right with Bottom,
 and Bottom with Left. Thus two stones meeting all four must consist
 of one in the upper-right 2×2 corner and one in the lower-left 2×2
-corner. In particular **every other point** outside the first footprint
-is still empty in this exceptional case.
+corner. Every other required point outside the first footprint is
+still empty in this exceptional case.
 
 ## Rounding the obstructed corner
 
@@ -152,7 +161,7 @@ Use Right from the bottom up. Name the nine upper-right points
              d−2   d−1    d
     row 1     w     v     u
     row 2     W     V     U
-    row 3     r     s     t'
+    row 3     ·     s     t'
 ```
 
 Exactly one of u,v,U,V is initially obstructed. March up the right edge
@@ -178,40 +187,35 @@ adjacent to T.
 
 The only remaining case immediately after the answer to s has **both
 U and V occupied**. They account for the original corner disturbance
-and the reply to s. Therefore w,W,r,u,v and the top two rows from
-column 3 through d−2 are clear. Play W. It has at least the liberties
-w and r. If w is free after the reply, play w. This connects W to T
-and encloses the right edge plus V and v. Every point enclosed touches
-T or the connected extension.
+and the reply to s. Thus all points of the first two rows in columns
+3 through d−2 are clear, as are u and v.
 
-If instead the opponent plays w, play v. It touches T and closes
-the same pocket except v. The only potentially disconnected wall stone
-is W. It may already be connected, in which case the two eyes suffice.
-Otherwise W has both r and its left neighbor as liberties. Take r if
-free after the reply. It connects to s. If r is blocked, extend W one
-point left on row 2. That point is free because w and r were the two
-forced enemy placements. Continue to the left as follows.
+Play W and extend to the left along row 2. At a tip (2,c) use these
+conditions in order.
 
-* At a new disconnected tip (2,c) with 3 ≤ c ≤ d−3 the points (1,c) and
-  (2,c−1) are free. Connect through (1,c) if it stays free. If the
-  opponent occupies (1,c), extend to (2,c−1).
-* The only opposing plays before each such extension were exactly w,
-  r, and the points on row 1 above earlier tips. There is no turn to
-  block the next row-2 point as well. A play there instead permits
-  immediate connection through row 1.
-* If t ≥ 2 then (2,2) is already friendly, so reaching (2,3)
-  completes the connection. If t = 1 then (2,2) is empty until needed.
-  Playing it joins (1,2), the original opening. For d = 5, W itself
-  is at (2,3), so these same endpoint cases apply immediately.
+* If c = 3 and (2,2) already belongs to the first strip, the top is
+  sealed via (2,2) and the opening at (1,2).
+* Otherwise the points above and to the left of the tip are free.
+  Both are liberties, even if the tip is a separate chain. Take (1,c)
+  if it remains free. This joins T and closes the top.
+* If the opponent occupies (1,c), immediately extend to (2,c−1).
+  The opponent has had no spare turn to block that extension. At
+  column 2 the new stone joins the opening, which closes the top.
 
-Until connection the detached chain always has two liberties before
-each enemy turn. The right pocket still has a vacancy at closure, in
-particular the original bottom-right corner. Neither this pocket nor
-the first eye can be the first one filled by the enemy. T would retain
-a liberty in the other, and the detached chain has outside liberties.
-Filling the last point would leave the entire opposing component
-enclosed without capturing a wall stone, and hence be suicide. The
-connection therefore yields two vital regions of the same chain.
+Reaching a new tip required every opponent play since W to be directly
+above an earlier tip. Hence these two liberties are available each time
+we need them. When d = 5 the first tip W is already in column 3.
+The same argument works whether or not a friendly group in the center
+connects to the tip earlier. Continue until the top itself is closed.
+
+At closure in column k, the second pocket consists of the right edge,
+V, and the top row strictly to the right of k. The two orthogonal exits
+from V into the center are W and s, both now on the wall. Every point
+of this pocket therefore touches T and it has no route into the center.
+The bottom-right corner is free throughout the forced extensions.
+If the last reply occupies it, u and v are still free. The first eye
+cannot be filled while another liberty of T remains. Both pockets
+are now vital regions.
 
 This is a sufficient dimension bound. It makes no claim for smaller
 rectangles or for a missing side of the enclosing wall.

@@ -76,12 +76,13 @@ select { max-width: 100%; padding: 6px; background: none; font: bold 25px Georgi
 .mark.response { width: 43%; height: 43%; border: 2px solid white; background: #215ca9; border-radius: 12% }
 .mark.selected-response { width: 55%; height: 55%; background: #174f9c; border: 2px solid white; box-shadow: 0 0 0 3px #174f9c66; border-radius: 12% }
 .mark.potential { width: 47%; height: 47%; border: 3px solid #126453; border-radius: 50%; background: #e9fff4b3 }
-#pocket-map, #pair-map { border-radius: 12px; padding: 14px; margin-top: 15px; background: #f0f3ed }
-#pocket-map h3, #pair-map h3 { font-size: 14px; margin: 0 0 6px }
-#pair-map p { font-size: 13px }
-#pairs { display: grid; gap: 5px; margin-top: 8px }
-#pairs button { border-color: var(--line); background-color: white; justify-content: space-between }
-#pairs button[aria-pressed=true] { border-color: var(--green); background-color: var(--soft) }
+.mark.finish { width: 36%; height: 36%; transform: rotate(45deg); border: 2px solid white; background: #923c1d }
+#pocket-map, #pair-map, #gate-map { border-radius: 12px; padding: 14px; margin-top: 15px; background: #f0f3ed }
+#reason h3 { font-size: 14px; margin: 0 0 6px }
+#pair-map p, #gate-map p { font-size: 13px }
+#pairs, #gate-rows { display: grid; gap: 5px; margin-top: 8px }
+:is(#pairs, #gate-rows) button { border-color: var(--line); background-color: white; justify-content: space-between; text-align: right }
+:is(#pairs, #gate-rows) button[aria-pressed=true] { border-color: var(--green); background-color: var(--soft) }
 #responses { flex-wrap: wrap; width: fit-content }
 #pocket-label { font-size: 13px; margin-top: 7px }
 .mark.removed { background: var(--accent); clip-path: polygon(12% 0,50% 38%,88% 0,100% 12%,62% 50%,100% 88%,88% 100%,50% 62%,12% 100%,0 88%,38% 50%,0 12%) }

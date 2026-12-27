@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.13.0
+
+- Prove life by unordered three-point separators. The distinct
+  `PROVEN_THREE_GATE_MOVE` result requires two further friendly plays.
+- Check every proposed separator directly without generating another
+  board. Include the response and finish table in every output format.
+- Add a 3×4 rectangle and two larger chambers. Qualifying triples can
+  resolve a pair of joined squares where a single cut was insufficient.
+
 ## 0.12.0
 
 - Apply Hall's marriage theorem to find disjoint routes for attacking

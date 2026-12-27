@@ -75,6 +75,11 @@
             <h2 id="rule"></h2>
             <p id="why"></p>
             <div id="evidence"></div>
+            <div id="gate-map" hidden>
+              <h3>Response and finish</h3>
+              <p>Choose an empty response on your next turn. On the turn after that, use an empty finish from the same row.</p>
+              <div id="gate-rows"></div>
+            </div>
             <div id="pair-map" hidden>
               <h3>Paired routes</h3>
               <p>Select a row to mark the two ways to reach a point.</p>
@@ -112,6 +117,7 @@
       <p>Choose a puzzle or draw a position. Use <b>Target</b> to mark any stone in the chain you care about. Switch the player to change the goal from saving that chain to capturing it.</p>
       <p>The solver finds candidates from the shape of liberties and checks each move on its own. It never plays out a reply. A life certificate identifies two protected regions. A kill proof can establish a forced capture even if stones remain in the preview.</p>
       <p>For <b>miai</b>, you still have to respond. After the other player moves, choose a free point marked with a blue square. The opponent can block at most one.</p>
+      <p>For <b>three gates</b>, two more plays are needed. The solver checks sets of three points that would seal two eyes. It lists the available responses and which finishing points go with each one.</p>
       <p><b>No saving move</b> means the opponent can force capture of the target even if its owner plays first. This says nothing about the score elsewhere.</p>
       <p>Try rotating or reflecting the board. These eight symmetries form the group D₄. A valid solution moves with the diagram.</p>
       <p><b>Unresolved</b> means the rules cannot prove a solution. Treat every edge as a real board edge. The editor assumes a standalone position and forbids suicide. For recorded moves and repetition history use the CLI.</p>

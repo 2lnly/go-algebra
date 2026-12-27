@@ -156,6 +156,9 @@ def print_batch(batch: dict) -> None:
             label = proof["move"]
             if proof["rule"] in engine.MIAI_RULES:
                 label += " (respond at " + " or ".join(proof["eyespace"]) + ")"
+            if proof.get("finishes"):
+                options = [f"{y} → {'/'.join(zs)}" for y, zs in proof["finishes"].items()]
+                label += " (" + ", ".join(options) + ")"
             labels.append(label)
         source = f"  [from {item['reused_from']}]" if "reused_from" in item else ""
         print(f"{item['file']}  {report['to_play']}  {report['status']}  {', '.join(labels)}{source}".rstrip())

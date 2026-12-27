@@ -7,6 +7,7 @@ const rules = {
   "miai-connect": "Two ways to connect",
   "miai-split": "Two ways to make eyes",
   "miai-separator": "Seal two smaller pockets",
+  "three-gates": "Three gates protect two eyes",
   "split-eyespace": "Split the eyespace",
   "connect-to-life": "Connect to a living chain",
   "extend-eye": "Extend the eye",
@@ -29,6 +30,7 @@ let puzzle, examples, report, tool = "target", choice = 0, preview = false, revi
 let dialogSession = 0;
 let pocket = null;
 let pairPoint = null;
+let gate = null;
 const undo = [];
 
 async function request(path, data) {
@@ -76,13 +78,16 @@ function draw() {
   const rows = view?.rows || puzzle.rows;
   const n = rows.length;
   const pocketMap = view?.pockets;
+  const finishMap = view && report.moves[choice].finishes;
+  if (!finishMap?.[gate]) gate = null;
+  const finishes = new Set(gate ? finishMap[gate] : []);
   const pairs = report?.moves[choice]?.pairs || report?.capture_certificate?.pairs;
   if (!pairs?.[pairPoint]) pairPoint = null;
   if (!pocketMap || !pocketMap[pocket]) pocket = null;
   const eyes = new Set((pocket ? pocketMap[pocket] : view?.eyes)?.flat());
   const sweep = new Set(view && ["sweep-wall", "anchor-wall"].includes(report.moves[choice].rule)
     ? report.moves[choice].eyespace : []);
-  const responses = new Set(view && report.status === "PROVEN_MIAI_MOVE" ? report.moves[choice].eyespace : []);
+  const responses = new Set(view && (report.status === "PROVEN_MIAI_MOVE" || finishMap) ? report.moves[choice].eyespace : []);
   const active = document.activeElement;
   const focus = active?.classList.contains("point") ? active.dataset.coord : null;
   board.style.setProperty("--n", n);
@@ -106,11 +111,12 @@ function draw() {
     button.dataset.coord = name;
     if (cell !== ".") button.append(node("span", "", "stone " + cell));
     let mark = "";
-    if (name === pocket) mark = "selected-response";
+    if (name === pocket || name === gate) mark = "selected-response";
+    else if (finishes.has(name)) mark = "finish";
     else if (name === pairPoint) mark = "enclosure";
     else if (pairPoint && pairs[pairPoint].includes(name)) mark = "response";
     else if (pocket && eyes.has(name)) mark = "potential";
-    else if (responses.has(name)) mark = "response";
+    else if (!gate && responses.has(name)) mark = "response";
     else if (view?.captured.includes(name)) mark = "removed";
     else if (name === puzzle.target) mark = "target";
     else if (name === move) mark = preview ? "played" : "move";
@@ -152,7 +158,8 @@ function draw() {
   else if (eyes.size) changes.push("Green dots show vital regions.");
   if (sweep.size) changes.push("Rings mark the area to close.");
   if (pairPoint) changes.push("Blue squares show two routes to the ring at " + pairPoint + ".");
-  if (responses.size && !pocket) changes.push("Blue squares show safe replies.");
+  if (gate) changes.push("Blue marks the selected response. Diamonds show its finishing points.");
+  if (responses.size && !pocket && !gate) changes.push("Blue squares show safe replies.");
   if (view?.captured.some(name => !responses.has(name))) changes.push("Crosses show captures.");
   setText("hint", preview ? "One-move preview. " + changes.join(" ") + " Click to return." :
     pairPoint ? changes.join(" ") : hints[tool]);
@@ -165,6 +172,7 @@ function render(message = "") {
   const alive = report?.status === "TARGET_ALREADY_ALIVE";
   const lost = report?.status === "FORCED_CAPTURE";
   const miai = report?.status === "PROVEN_MIAI_MOVE";
+  const triple = report?.status === "PROVEN_THREE_GATE_MOVE";
   const verified = Boolean(move || alive || lost);
   const turn = color[puzzle.turn];
   const verb = report?.goal === "live" ? "live" : "kill";
@@ -173,7 +181,7 @@ function render(message = "") {
       " chain at " + puzzle.target + " · " + count + (count === 1 ? " stone" : " stones") : "";
   const hasTarget = Boolean(puzzle.target);
   $("status").classList.toggle("pending", !verified);
-  setText("status", lost ? "Forced capture" : miai ? turn + " to live · Reply needed" : move ? turn + " to " + verb : alive ? "Life certified" :
+  setText("status", triple ? turn + " to live · Two replies needed" : lost ? "Forced capture" : miai ? turn + " to live · Reply needed" : move ? turn + " to " + verb : alive ? "Life certified" :
     report ? "Unresolved" : message ? "Check position" : "Board setup");
   setText("headline", move ? "Play " + move.move : alive ? "Already alive" : lost ? "No saving move" :
     report ? "No proof yet" : message ? "Invalid setup" : hasTarget ? "Checking…" : "Select a target");
@@ -185,6 +193,7 @@ function render(message = "") {
     b.onclick = () => {
       pocket = null;
       pairPoint = null;
+      gate = null;
       choice = i;
       render();
       $("choices").children[i].focus({preventScroll:true});
@@ -195,6 +204,21 @@ function render(message = "") {
   $("preview").textContent = preview ? "Show original position" : "Preview " + move?.move + " on board";
   $("reason").hidden = !report;
   $("pocket-map").hidden = !view?.pockets;
+  $("gate-map").hidden = !move?.finishes;
+  $("gate-rows").replaceChildren();
+  if (move?.finishes) for (const [point, options] of Object.entries(move.finishes)) {
+    const b = node("button");
+    b.append(node("strong", point), node("span", options.join(", ")));
+    b.dataset.gate = point;
+    press(b, gate === point);
+    b.onclick = () => {
+      preview = true;
+      gate = point === gate ? null : point;
+      render();
+      $("gate-rows").querySelector('[data-gate="' + point + '"]').focus({preventScroll:true});
+    };
+    $("gate-rows").append(b);
+  }
   const pairs = move?.pairs || report?.capture_certificate?.pairs;
   $("pair-map").hidden = !pairs;
   $("pairs").replaceChildren();
@@ -231,6 +255,7 @@ function render(message = "") {
     evidence.push("Capture area · " + (area.length > 10 ? area.length + " points" : area.join(", ")));
   }
   if (miai) evidence.push("Miai · " + move.eyespace.join(" or "));
+  if (triple) evidence.push("Each row leaves at least three ways to finish.");
   if (view?.eyes.length) evidence.push("Vital regions · " + view.eyes.map(group => group.join(", ")).join(" / "));
   if (view?.captured.length) evidence.push("Captured · " + view.captured.join(", "));
   if (!evidence.length && move?.eyespace.length) evidence.push(move.eyespace.length > 10 ?

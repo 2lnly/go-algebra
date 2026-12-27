@@ -226,7 +226,8 @@ def verify_bundle(bundle: object, expected: Diagram | None = None) -> dict:
             raise ValueError("The current life certificate failed verification.")
         return {"valid": True, "claims_verified": 1, "message": "Verified the target's current life certificate."}
     miai = status == "PROVEN_MIAI_MOVE" and goal == "live"
-    if (not miai and status != f"PROVEN_{goal.upper()}_MOVE") or not moves:
+    triple = status == "PROVEN_THREE_GATE_MOVE" and goal == "live"
+    if (not miai and not triple and status != f"PROVEN_{goal.upper()}_MOVE") or not moves:
         raise ValueError("Winning status requires at least one matching move proof.")
     seen = set()
     for value in moves:
@@ -234,9 +235,13 @@ def verify_bundle(bundle: object, expected: Diagram | None = None) -> dict:
             raise ValueError("Unknown move rule.")
         if miai != (value["rule"] in MIAI_RULES):
             raise ValueError("Miai requires a distinct status and a matching response proof.")
+        if triple != (value["rule"] == "three-gates"):
+            raise ValueError("Three gates requires its own status and matching proof.")
         allowed = {"move", "rule", "reason", "eyespace", "life_certificate_after_move", "support_certificate_before_move"}
         if value["rule"] == "pair-wall":
             allowed.add("pairs")
+        if triple:
+            allowed.add("finishes")
         if set(value) - allowed:
             raise ValueError("Unknown field in move proof.")
         point = point_from_json(board, value.get("move"))
@@ -247,7 +252,8 @@ def verify_bundle(bundle: object, expected: Diagram | None = None) -> dict:
             points_from_json(board, value.get("eyespace")),
             certificate_from_json(board, value.get("life_certificate_after_move")),
             certificate_from_json(board, value.get("support_certificate_before_move")),
-            pairs=assignments_from_json(board, value.get("pairs")) if value["rule"] == "pair-wall" else ())
+            pairs=assignments_from_json(board, value.get("pairs")) if value["rule"] == "pair-wall" else (),
+            finishes=assignments_from_json(board, value.get("finishes")) if triple else ())
         _validate_witness_fields(diagram, proof)
         if not verify_move_proof(diagram, proof):
             raise ValueError(f"Move {board.coord(point)} failed certificate verification.")
@@ -568,8 +574,10 @@ def export_sgf(diagram: Diagram, report: dict) -> str:
         comment = move["rule"] + " · " + move["reason"]
         comment += pair_instructions(move)
         marks = ""
-        if move["rule"] in MIAI_RULES:
+        if move["rule"] in MIAI_RULES or move["rule"] == "three-gates":
             comment += " Response points · " + ", ".join(move["eyespace"])
             marks = "SQ" + "".join(f"[{coord(board.point(p))}]" for p in move["eyespace"])
+        for y, options in move.get("finishes", {}).items():
+            comment += f" After {y}, finish at {' or '.join(options)}."
         variants.append(f"(;{color}[{point}]{marks}C[{escape(comment)}])")
     return "(;" + properties + "".join(variants) + ")\n"

@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
-VERSION = "0.12.0"
+VERSION = "0.13.0"
 MIAI_RULES = frozenset({"miai-connect", "miai-split", "miai-separator"})
 
 
@@ -391,6 +391,7 @@ class MoveProof:
     life: Certificate | None = None
     support: Certificate | None = None
     pairs: Assignments = ()
+    finishes: Assignments = ()
 
 
 @dataclass(frozen=True)
@@ -435,6 +436,7 @@ def transform_move_proof(proof: MoveProof, size: int, symmetry: int) -> MoveProo
         life=transform_certificate(proof.life, size, symmetry),
         support=transform_certificate(proof.support, size, symmetry),
         pairs=transform_assignments(proof.pairs, mapping),
+        finishes=transform_assignments(proof.finishes, mapping),
     )
 
 
@@ -639,7 +641,14 @@ def verify_move_proof(diagram: Diagram, proof: MoveProof) -> bool:
             return False
         if proof.pairs and proof.rule != "pair-wall":
             return False
+        if proof.finishes and proof.rule != "three-gates":
+            return False
         after = play_once(diagram, proof.move)
+        if proof.rule == "three-gates":
+            from go_triple_cut import verify_triple_cut
+
+            return (proof.goal == "live" and proof.life is None and proof.support is None
+                    and verify_triple_cut(diagram, proof.move, proof.eyespace, proof.finishes))
         if proof.rule == "miai-separator":
             from go_double_cut import verify_double_cut
 
@@ -902,12 +911,27 @@ def find_moves(diagram: Diagram) -> Recommendation:
         fallback.extend(MoveProof("miai-split", p, goal) for p in sorted(split_candidates(diagram)))
         fallback.extend(MoveProof("miai-separator", p, goal, choices)
                         for p, choices in sorted(double_cuts(diagram).items()))
-        if fallback:
-            second = check_candidates(diagram, goal, fallback)
-            failures = () if second.moves else tuple(dict.fromkeys(result.rejected + second.rejected))
-            result = replace(second, candidates_checked=result.candidates_checked + second.candidates_checked,
-                             rejected=failures)
+        result = try_fallback(diagram, result, fallback)
+        if not result.moves:
+            from go_triple_cut import triple_cuts
+
+            triples = [
+                MoveProof("three-gates", p, goal, frozenset(options),
+                          finishes=tuple(sorted(options.items())))
+                for p, options in sorted(triple_cuts(diagram).items())
+            ]
+            result = try_fallback(diagram, result, triples)
     return result
+
+
+def try_fallback(diagram: Diagram, prior: Recommendation, proofs: list[MoveProof]) -> Recommendation:
+    """Check a weaker guarantee against the same original board."""
+    if not proofs:
+        return prior
+    result = check_candidates(diagram, prior.goal, proofs)
+    failures = () if result.moves else tuple(dict.fromkeys(prior.rejected + result.rejected))
+    return replace(result, candidates_checked=prior.candidates_checked + result.candidates_checked,
+                   rejected=failures)
 
 
 def check_candidates(diagram: Diagram, goal: str, candidates: list[MoveProof]) -> Recommendation:
@@ -931,7 +955,7 @@ def check_candidates(diagram: Diagram, goal: str, candidates: list[MoveProof]) -
 
                 area, certificate = anchor_certificate(diagram, after)
                 candidate = replace(candidate, eyespace=area, life=certificate)
-            elif goal == "live" and candidate.rule not in MIAI_RULES:
+            elif goal == "live" and candidate.rule not in {"miai-separator", "three-gates"}:
                 life, _ = certify_life(after, target.color)
                 candidate = MoveProof(
                     candidate.rule, candidate.move, candidate.goal,
@@ -951,6 +975,8 @@ def check_candidates(diagram: Diagram, goal: str, candidates: list[MoveProof]) -
     status = f"PROVEN_{goal.upper()}_MOVE" if accepted else "UNRESOLVED"
     if accepted and accepted[0].rule in MIAI_RULES:
         status = "PROVEN_MIAI_MOVE"
+    if accepted and accepted[0].rule == "three-gates":
+        status = "PROVEN_THREE_GATE_MOVE"
     notes = []
     if not accepted:
         notes.append("No implemented structural rule produced a verified winning move.")
@@ -959,11 +985,12 @@ def check_candidates(diagram: Diagram, goal: str, candidates: list[MoveProof]) -
                 notes.append("A kill proof needs to exclude repetition of earlier invasions in the chamber.")
             notes.append("Check for escape liberties, an unsupported eyespace, or a wall that could fall before capture.")
         else:
-            notes.append("Neither immediate pass-life nor two independent safe responses could be established.")
+            notes.append("The current life and separator rules do not establish a defense.")
     return Recommendation(status, goal, tuple(sorted(accepted, key=lambda p: p.move)), checked, tuple(dict.fromkeys(rejected)), tuple(notes), reused)
 
 
 RULE_REASONS = {
+    "three-gates": "Two more friendly plays secure life. At your next turn choose a free response. On the following turn take a free finish from that response's row. At most two finishes can be blocked.",
     "pair-wall": "Keep one point of each pair for the wall. If the defender occupies one end of a fresh pair, take its mate. Otherwise secure any untouched pair, then fill the remaining space from the wall.",
     "miai-separator": "This point and any listed response enclose two protected regions. After the opponent plays, take one listed point that remains empty. The rest of the space can stay open.",
     "anchor-wall": "This move secures two independent eyes for the attacking chain. The living wall can then advance until the target runs out of liberties.",
@@ -1074,6 +1101,8 @@ def move_report(diagram: Diagram, recommendation: Recommendation | None = None) 
                 "life_certificate_after_move": certificate_json(proof.life),
                 "support_certificate_before_move": certificate_json(proof.support),
                 **pairs_json(proof.pairs),
+                **({"finishes": {board.coord(p): coordinates(group) for p, group in proof.finishes}}
+                   if proof.finishes else {}),
             }
             for proof in recommendation.moves
         ],
@@ -1097,6 +1126,8 @@ def print_moves(diagram: Diagram, report: dict | None = None) -> None:
         print(f"    {proof['reason']}")
         for point, pair in proof.get("pairs", {}).items():
             print(f"    To reach {point}, use {' or '.join(pair)}.")
+        for point, finishes in proof.get("finishes", {}).items():
+            print(f"    Respond at {point}, then finish at {' or '.join(finishes)}.")
         if proof["rule"] in MIAI_RULES:
             print("    Response points · " + ", ".join(proof["eyespace"]))
     for reason in report["rejected_candidates"]:

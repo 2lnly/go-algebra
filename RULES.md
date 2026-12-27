@@ -162,6 +162,48 @@ with G7, G6 and E3 give the second regions {G8}, {G7,G8} and {E2}
 respectively. The center can even contain an opponent, as shown in
 `invaded_pockets.txt`.
 
+### Three gates
+
+The same geometry gives a second theorem. Form a hypergraph whose
+vertices are empty intersections of the target-enclosed region. A set
+of three vertices is an edge if it joins the target and removing that
+set leaves at least two initially empty, fully covered components.
+The solver works with unordered sets. It generates no opponent boards.
+
+The opening `x` touches the target. Require at least two distinct
+response points `y` touching the target or `x`. Each pair `{x,y}`
+must belong to at least three edges, with distinct finishing points
+`z` touching the target or one of the pair. Every response and finish
+must pass the earlier-history test. The proposed opening receives the
+ordinary legality check.
+
+After the opening, the target has at least two liberties and cannot be
+captured on the opponent's turn. One opponent play can block at most
+one response. Whichever free response is chosen, at least two finishes
+in its row are still free. They are liberties of the joined chain. The
+second opponent play can block just one more, so an available finish
+completes the three-point separator.
+
+The opponent has had at most two placements inside the initially empty
+components. A whole occupied component is one connected enemy chain,
+and closure captures it. A component sealed earlier cannot be filled
+completely while the enclosing chain has spare liberties. Each of the
+two components therefore gives a vital region even after interference.
+Every added friendly stone remains connected to the target, and a new
+friendly point excludes repetition of the intervening positions.
+
+For example, G5 in `three_gates.txt` has the following witness.
+
+| Free response | Possible finishes |
+| --- | --- |
+| C6 | F6, G6, F4 |
+| F4 | C6, F6, G6 |
+
+The verifier checks every listed edge by direct component counting,
+independently of the hypergraph generator. The current generator limits
+this cubic calculation to regions with at most 32 vertices. That limit
+applies only to this rule.
+
 ## Immediate capture
 
 For `last-liberty` the attacker plays the only point in `L(T)`. The verifier

@@ -1,6 +1,9 @@
 {
   "description": "Authored structural regressions, not a representative tsumego strength benchmark.",
   "cases": [
+    {"id":"rectangle-twelve","file":"examples/rectangle_twelve.txt","target":"A6","turn":"X","status":"PROVEN_THREE_GATE_MOVE","moves":["C5","D5","B4","E4","C3","D3"]},
+    {"id":"three-gates","file":"examples/three_gates.txt","target":"A8","turn":"X","status":"PROVEN_THREE_GATE_MOVE","moves":["C6","G6","G5","C4","F4"]},
+    {"id":"joined-squares","file":"examples/joined_squares.txt","target":"A9","turn":"X","status":"PROVEN_THREE_GATE_MOVE","moves":["E7"]},
     {"id":"staircase","file":"examples/staircase.txt","target":"K1","turn":"O","status":"PROVEN_KILL_MOVE","moves":["H9","G8","E6","D5","B3","A2"]},
     {"id":"staircase-lost","file":"examples/staircase.txt","target":"K1","turn":"X","status":"FORCED_CAPTURE","moves":[]},
     {"id":"staircase-gate","file":"examples/staircase_gate.txt","target":"K1","turn":"O","status":"PROVEN_KILL_MOVE","moves":["H9"]},

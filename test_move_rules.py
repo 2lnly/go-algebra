@@ -111,13 +111,25 @@ class ConservativeGuards(unittest.TestCase):
         result = find_moves(Diagram(board, board.component(0), "O"))
         self.assertEqual(result.status, "TARGET_ALREADY_ALIVE")
 
-    def test_cut_vertex_without_a_life_certificate_is_rejected(self):
+    def test_cut_requires_a_proof_of_the_remaining_eyes(self):
         cells = ["X"] * 81
         region = {r * 9 + c for r in range(1, 4) for c in (1, 2, 3, 5, 6, 7)} | {22}
         for p in region:
             cells[p] = "."
         board = Board(9, "".join(cells))
-        result = find_moves(Diagram(board, board.component(0)))
+        diagram = Diagram(board, board.component(0))
+        direct, _ = certify_life(play_once(diagram, 22), "X")
+        self.assertFalse(direct.chains)
+        result = find_moves(diagram)
+        self.assertEqual(result.status, "PROVEN_THREE_GATE_MOVE")
+        proof, = result.moves
+        self.assertEqual((proof.rule, proof.move), ("three-gates", 22))
+        # Losing the extra choices restores the original refusal. A cut
+        # vertex alone does not establish life in the two large squares.
+        blocked = list(board.cells)
+        for point in proof.eyespace:
+            blocked[point] = "X"
+        result = find_moves(replace(diagram, forbidden=frozenset({"".join(blocked)})))
         self.assertGreater(result.candidates_checked, 0)
         self.assertEqual(result.status, "UNRESOLVED")
         self.assertTrue(result.rejected)

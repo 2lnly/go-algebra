@@ -42,7 +42,7 @@ class IntrusionAudit(unittest.TestCase):
             for r in range(1, h + 1) for c in range(1, w + 1)
         ])
         self.assertEqual(sum(report["statuses"].values()), 625)
-        self.assertEqual(report["verified_claims"], 1740)
+        self.assertEqual(report["verified_claims"], 1772)
         self.assertEqual(report["unresolved"], 0)
         self.assertEqual(report["unresolved_orbits"], [])
 
@@ -91,7 +91,7 @@ class IntrusionAudit(unittest.TestCase):
             self.assertEqual(audit.main(), 0)
         self.assertEqual(json.loads(out.getvalue()), {
             "max_side": 3, "placements": 9, "solves": 3, "transported": 6, "verified_claims": 24,
-            "statuses": {"PROVEN_PAIR_MOVE": 9}, "unresolved": 0, "unresolved_orbits": [],
+            "statuses": {"PROVEN_MIAI_MOVE": 9}, "unresolved": 0, "unresolved_orbits": [],
         })
         for bad in (2, 24, True, 3.5, "7"):
             with self.subTest(side=bad), self.assertRaises(ValueError):

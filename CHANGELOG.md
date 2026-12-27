@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.32.0
+
+- Allow pre-existing intruders inside protected pockets for two and
+  three gates. Check the coverage of every vertex in each pocket.
+  Only empty points can serve as gates.
+- Extend the same argument to direct defenses against a first attack.
+  Defended link changes the result of Twin squares with a single
+  additional black stone at E7.
+- Verify 72 more marked inputs in the exhaustive 3×3 audit and
+  shorten the proof for 33 single-intruder rectangle placements.
+
 ## 0.31.0
 
 - Cover existing invaders in four-gate proofs. Black D3 now answers

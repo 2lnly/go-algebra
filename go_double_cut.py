@@ -1,8 +1,8 @@
 """Certify two local eyes inside a potentially much larger chamber.
 
 For an extension x and a free response y, remove their vertices from the
-chamber graph. Two resulting components must be initially empty, bounded by
-the target and those vertices, and covered by their liberties. Other parts
+chamber graph. Two resulting components must be bounded by the target and
+those vertices, and every point must touch that boundary. Other parts
 of the chamber may be open to invasion or already occupied.
 
 Two safe choices of y suffice. One opposing stone cannot take both or capture
@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
 
 def _responses(
-    graph: dict[int, frozenset[int]], opening: int, empty: frozenset[int],
+    graph: dict[int, frozenset[int]], opening: int, domain: frozenset[int],
     covered: frozenset[int], eligible: frozenset[int],
 ) -> frozenset[int]:
     """Count vital components for every possible separator y in one DFS."""
@@ -33,8 +33,8 @@ def _responses(
     def visit(point: int, parent: int | None, start: int) -> tuple[int, int]:
         root[point] = start
         order[point] = low = len(order)
-        # Occupied points count as missing too. They cannot be repaired
-        # by adjacency to y, so a region containing one never qualifies.
+        # Count points outside the current coverage. A caller can require
+        # coverage of occupied points by including them in the domain.
         count = int(point not in covered)
         for neighbor in graph[point]:
             if neighbor == parent or neighbor == opening:
@@ -57,7 +57,7 @@ def _responses(
             _, missing[point] = visit(point, None, point)
 
     intact = sum(count == 0 for count in missing.values())
-    new_liberties = empty - covered - {opening}
+    new_liberties = domain - covered - {opening}
     answers = set()
     for y in eligible:
         # Components outside y's own component are unchanged.
@@ -95,7 +95,7 @@ def _pairs(diagram: Diagram) -> tuple[tuple[int, frozenset[int]], ...]:
         if len(region) < 4 or not board.boundary(region) <= target.stones:
             continue
         empty = board.empty_in(region)
-        if len(empty) < 4:
+        if len(empty) < 3:
             continue
         safe = frozenset(
             p for p in empty
@@ -103,11 +103,12 @@ def _pairs(diagram: Diagram) -> tuple[tuple[int, frozenset[int]], ...]:
         )
         graph = {p: region.intersection(neighbors[p]) for p in region}
         liberties = target.liberties & region
+        wall_neighbors = board.boundary(target.stones) & region
         for x in liberties - {diagram.ko}:
-            covered = (liberties - {x}) | (graph[x] & empty)
+            covered = (wall_neighbors - {x}) | graph[x]
             eligible = covered & safe
             if len(eligible) >= 2:
-                replies = _responses(graph, x, empty, covered, eligible)
+                replies = _responses(graph, x, region, covered, eligible)
                 if len(replies) >= 2:
                     results.append((x, replies))
     return tuple(results)
@@ -123,13 +124,12 @@ def double_cuts(diagram: Diagram) -> dict[int, frozenset[int]]:
     return dict(_pairs(diagram))
 
 
-def eye_components(diagram: Diagram, gates: frozenset[int], *,
-                   allow_occupied: bool = False) -> tuple[frozenset[int], ...]:
+def eye_components(diagram: Diagram, gates: frozenset[int]) -> tuple[frozenset[int], ...]:
     """Check a submitted vertex set by a direct flood, independent of low links.
 
     No stones are played. Every piece of a connected region cut apart by the
     gates touches at least one gate. Every point of a valid piece must touch
-    the enclosing chain or a gate. By default it must also start vacant.
+    the enclosing chain or a gate, even if currently occupied by an enemy.
     """
     from go_algebra import adjacency, target_chain
 
@@ -141,8 +141,6 @@ def eye_components(diagram: Diagram, gates: frozenset[int], *,
     if not region or not board.boundary(region) <= target.stones:
         return ()
     allowed = board.boundary(target.stones | gates)
-    if not allow_occupied:
-        allowed = board.empty_in(allowed)
     pending = set(region - gates)
     neighbors = adjacency(board.size)
     result = []

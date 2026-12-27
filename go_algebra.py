@@ -17,7 +17,7 @@ from go_strip import Plan as StripPlan
 from go_rectangle import Frame
 from go_twin import Links
 
-VERSION = "0.31.0"
+VERSION = "0.32.0"
 MIAI_RULES = frozenset({"miai-connect", "miai-split", "miai-separator"})
 PAIR_RULES = frozenset({"pair-wall", "pair-pocket", "pair-race"})
 PAIRED_RULES = frozenset({"paired-wall", "paired-pocket", "paired-race"})

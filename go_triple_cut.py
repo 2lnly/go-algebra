@@ -1,7 +1,7 @@
 """Two eyes from a family of unordered three-vertex separators.
 
 Each hyperedge is a set of three empty points that, together with the
-target, encloses and covers two initially empty components. An opening
+target, encloses and covers two components, including their invaders. An opening
 must have two available neighboring choices, each pair belonging to at
 least three hyperedges with a safe third point.
 
@@ -9,7 +9,7 @@ These multiplicities protect the target as well as the choices. After
 the opening the target has at least two liberties. After adding the
 second stone, at least two of the three third points remain free. Thus
 neither opposing play can capture the target. When the last separator
-is filled, even two invaders filling one whole component form a chain
+is filled, any invaders filling one whole component form a chain
 without liberties and are captured. Both components are then vital.
 """
 
@@ -48,7 +48,7 @@ def _split_bound(graph: dict[int, frozenset[int]], gate: int) -> int:
 
 
 def _separators(
-    graph: dict[int, frozenset[int]], empty: frozenset[int], liberties: frozenset[int],
+    graph: dict[int, frozenset[int]], domain: frozenset[int], contacts: frozenset[int],
 ) -> Iterator[tuple[int, int, int]]:
     """List each connected three-point extension once in canonical order.
 
@@ -58,20 +58,20 @@ def _separators(
     Each surviving pair needs one low-link pass for all its third vertices.
     """
     near = {}
-    for p in empty:
+    for p in domain:
         diagonals = {
             q for v in graph[p] for q in graph[v]
             if q != p and len(graph[p] & graph[q]) == 2
         }
-        near[p] = (graph[p] | diagonals) & empty
+        near[p] = (graph[p] | diagonals) & domain
 
-    # For three isolated gates, an invader or more than nine non-liberties
-    # guarantees an additional, unusable component. Each gate already
+    # For three isolated gates, an excluded point or more than nine points
+    # without wall contact force a component to fail. Each gate already
     # touches the target, so it can cover at most three missing points.
-    needed = 2 if len(empty) < len(graph) or len(empty - liberties) > 9 else 1
-    gain = {v: _split_bound(graph, v) for v in liberties}
-    covered_tree = len(liberties) == len(graph) and sum(map(len, graph.values())) == 2 * (len(graph) - 1)
-    vertices = sorted(empty, key=lambda p: (p not in liberties, -gain.get(p, 0), p))
+    needed = 2 if len(domain) < len(graph) or len(domain - contacts) > 9 else 1
+    gain = {v: _split_bound(graph, v) for v in contacts}
+    covered_tree = len(contacts) == len(graph) and sum(map(len, graph.values())) == 2 * (len(graph) - 1)
+    vertices = sorted(domain, key=lambda p: (p not in contacts, -gain.get(p, 0), p))
     rank = {p: i for i, p in enumerate(vertices)}
     limits = [sum(bound >= k for bound in gain.values()) for k in range(needed + 1)]
     for i, a in enumerate(vertices):
@@ -79,15 +79,15 @@ def _separators(
         if not local and not gain.get(a):
             continue
         reduced = {p: neighbors - {a} for p, neighbors in graph.items() if p != a}
-        available = empty - {a}
-        adjacent = (liberties | graph[a]) & available
+        available = domain - {a}
+        adjacent = (contacts | graph[a]) & available
         for b in local:
             covered = (adjacent | (graph[b] & available)) - {b}
-            if a not in liberties:
+            if a not in contacts:
                 # Neither endpoint touches the target. A neighboring pair
                 # needs one attachment, a diagonal pair needs both.
                 links = graph[a] | graph[b] if b in graph[a] else graph[a] & graph[b]
-                candidates = liberties & links
+                candidates = contacts & links
             elif b not in adjacent:
                 candidates = adjacent & graph[b]
             else:
@@ -101,7 +101,7 @@ def _separators(
 
         if not gain.get(a):
             continue
-        for j in range(i + 1, len(liberties) - 1):
+        for j in range(i + 1, len(contacts) - 1):
             b = vertices[j]
             if gain[a] + 2 * gain[b] < needed:
                 break  # all later bounds are at most gain[b]
@@ -112,7 +112,7 @@ def _separators(
             if covered_tree:
                 # Removing nonadjacent vertices from a tree leaves exactly
                 # 1 + sum(degree - 1) components. The bound is exact and
-                # every surviving vertex is already an empty liberty.
+                # every surviving vertex already touches the target.
                 for c in candidates:
                     yield a, b, c
             elif candidates:
@@ -151,7 +151,12 @@ def _witnesses(diagram: Diagram) -> tuple[tuple[int, tuple[tuple[int, int], ...]
         # completion instead of three set entries per separator.
         bit = {p: 1 << p if p in safe else 0 for p in empty}
         links = defaultdict(int)
-        for a, b, c in _separators(graph, empty, liberties):
+        # Every chamber point needs coverage, including an invader that
+        # might be captured. Only initial vacancies can serve as gates.
+        wall_neighbors = board.boundary(target.stones) & region
+        for a, b, c in _separators(graph, region, wall_neighbors):
+            if a not in empty or b not in empty or c not in empty:
+                continue
             links[a, b] |= bit[c]
             links[a, c] |= bit[b]
             links[b, c] |= bit[a]

@@ -6,7 +6,8 @@ attaches at least three possible finishes to the target. At most one finish
 is occupied before the first gate is taken. At least two are then liberties,
 so the next attack cannot capture the target or obstruct every finish.
 
-Each certified eye starts empty and ends surrounded by the extended chain.
+Each certified eye ends surrounded by the extended chain. Every point,
+including one already occupied by an enemy, must touch the boundary.
 An intruder filling a whole component has no liberty and is captured at
 closure. A separate vital eye may supply one of the two components. No
 attacker playing there can fill it while a gate outside remains available.
@@ -23,7 +24,7 @@ from go_double_cut import _responses, eye_components
 
 
 def _context(diagram: Diagram) -> tuple[Chain, frozenset[int], frozenset[int]] | None:
-    """Find forbidden gates and any independent, initially empty vital eye."""
+    """Find forbidden gates and any independent vital eye."""
     if not diagram.target:
         return None
     target = target_chain(diagram)
@@ -36,9 +37,10 @@ def _context(diagram: Diagram) -> tuple[Chain, frozenset[int], frozenset[int]] |
     if len(target.liberties - unsafe) < 2:
         return None
     board = diagram.board
+    wall_neighbors = board.boundary(target.stones)
     eyes = [
         region for region in board.regions(target.color)
-        if region <= target.liberties and board.boundary(region) <= target.stones
+        if region <= wall_neighbors and board.boundary(region) <= target.stones
     ]
     if len(eyes) >= 2:
         return None  # The stronger pass-life certificate already applies.
@@ -74,12 +76,12 @@ def replies(diagram: Diagram) -> dict[int, frozenset[int]]:
         area = region | extra
         graph = {p: area.intersection(grid[p]) for p in area}
         empty = board.empty_in(area)
-        liberties = area & target.liberties
+        wall_neighbors = area & board.boundary(target.stones)
         for y in pending:
-            covered = (liberties - {y}) | (graph[y] & empty)
-            eligible = (covered & region) - unsafe
+            covered = (wall_neighbors - {y}) | graph[y]
+            eligible = (covered & region & empty) - unsafe
             if len(eligible) >= 3:
-                options = _responses(graph, y, empty, covered, eligible)
+                options = _responses(graph, y, area, covered, eligible)
                 if len(options) >= 3:
                     result[y] = options
     return result if len(result) >= 2 else {}

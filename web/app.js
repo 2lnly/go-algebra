@@ -231,7 +231,14 @@ function draw() {
     ko: "Click an empty point to mark or clear a forbidden ko move."
   };
   const changes = [];
-  if (pocket) changes.push("Green rings show the pockets sealed by " + pocket + ". The response is still empty.");
+  if (pocket) {
+    changes.push("Green rings show the pockets sealed by " + pocket + ". The response is still empty.");
+    const occupied = [...eyes].filter(name => {
+      const [r, c] = index(name);
+      return rows[r][c] !== ".";
+    });
+    if (occupied.length) changes.push("The proof covers " + occupied.join(", ") + " even if captured stones leave these points empty.");
+  }
   else if (eyes.size) changes.push("Green dots show vital regions.");
   if (sweep.size) changes.push("Rings mark the area to close.");
   if (view?.private) changes.push("Green marks the private space. The other rings are shared escape points.");

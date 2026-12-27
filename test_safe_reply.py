@@ -147,16 +147,18 @@ class SafeReply(unittest.TestCase):
                     self.assertEqual(replies(d), mapped)
                     self.assertTrue(verify_replies(d, tuple(mapped.items())))
 
-    def test_intruders_may_stay_outside_the_protected_eyes(self):
+    def test_intruders_can_be_inside_the_protected_eyes_but_block_gates(self):
         source = (Path(__file__).with_name("examples") / "two_pockets.txt").read_text()
         d = attack(source)
         rows = tuple(replies(d).items())
         self.assertTrue(rows)
-        for point, allowed in (("E5", True), ("G8", False)):
+        for point, allowed in (("E5", True), ("G8", True), ("G7", False)):
             cells = list(d.board.cells)
             cells[d.board.point(point)] = "O"
             invaded = replace(d, board=Board(d.board.size, "".join(cells)))
-            self.assertEqual(bool(replies(invaded)), allowed)
+            fresh = tuple(replies(invaded).items())
+            self.assertTrue(verify_replies(invaded, fresh))
+            self.assertFalse(any(d.board.point(point) in {p, *options} for p, options in fresh))
             self.assertEqual(verify_replies(invaded, rows), allowed)
 
     def test_reject_wrong_turn_missing_target_duplicate_or_malformed_evidence(self):

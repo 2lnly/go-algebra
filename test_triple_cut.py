@@ -150,9 +150,9 @@ class TripleCut(unittest.TestCase):
             restricted = replace(diagram, forbidden=frozenset({"".join(cells)}))
             self.assertEqual(choices(restricted, "G5"), expected if allowed else {})
 
-    def test_invaders_are_allowed_only_outside_the_certified_eyes(self):
+    def test_occupied_pocket_allowed_but_taken_gate_cannot_be_used(self):
         base = defend(BRANCHED)
-        for point, allowed in (("E5", True), ("G7", False)):
+        for point, allowed in (("E5", True), ("G7", True), ("G5", False), ("F6", False)):
             cells = list(base.board.cells)
             cells[base.board.point(point)] = "O"
             diagram = replace(base, board=Board(8, "".join(cells)))

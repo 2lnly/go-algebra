@@ -108,4 +108,9 @@ class InvasionProofs(unittest.TestCase):
         cells = list(diagram.board.cells)
         cells[diagram.board.point("E7")] = "X"
         board = Board(9, "".join(cells))
-        self.assertEqual(find_moves(Diagram(board, board.component(0), "O")).status, "UNRESOLVED")
+        defended = Diagram(board, board.component(0), "O")
+        self.assertEqual(defended, example("defended_link.txt", "O", "A9"))
+        result = move_report(defended)
+        self.assertEqual(result["status"], "FORCED_LIFE")
+        self.assertEqual(result["reply_certificate"], {"D7": [], "D6": []})
+        self.assertEqual(verify_bundle(result, defended)["claims_verified"], 1)

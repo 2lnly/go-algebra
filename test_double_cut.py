@@ -50,9 +50,11 @@ class DoubleCut(unittest.TestCase):
                     expected = {mapping[base.board.point(p)] for p in ("G6", "G7", "E3")}
                     self.assertEqual(double_cuts(diagram)[x], expected)
 
-    def test_invader_may_stay_outside_the_protected_parts(self):
+    def test_occupied_pocket_and_occupied_gate_are_distinct(self):
         base = defend()
-        for coordinate, expected in (("E5", {"G6", "G7", "E3"}), ("G8", set())):
+        all_three = {"G6", "G7", "E3"}
+        for coordinate, expected in (("E5", all_three), ("G8", all_three),
+                                     ("G6", {"G7", "E3"}), ("C7", set())):
             cells = list(base.board.cells)
             cells[base.board.point(coordinate)] = "O"
             diagram = replace(base, board=Board(9, "".join(cells)))

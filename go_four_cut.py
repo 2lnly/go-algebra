@@ -140,6 +140,6 @@ def verify_four_cut(
             fixed = pair | {anchor}
             if len(finishes) < 4 or not safe_choices(diagram, fixed, finishes):
                 return False
-            if any(len(eye_components(diagram, fixed | {z}, allow_occupied=True)) < 2 for z in finishes):
+            if any(len(eye_components(diagram, fixed | {z})) < 2 for z in finishes):
                 return False
     return True

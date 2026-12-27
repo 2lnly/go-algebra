@@ -136,18 +136,19 @@ A large area need not become entirely vital. For `miai-separator` take
 a region `R` whose whole boundary belongs to the target `T`. Think of a
 pair of vacant vertices `{x,y}` as gates. Require `x` to touch the
 target and `y` to touch either the target or `x`. Remove the two vertices
-from the graph. At least two of the remaining components must be entirely
-empty with every point adjacent to `T ∪ {x,y}`. Other components may
+from the graph. At least two of the remaining components must have
+every point adjacent to `T ∪ {x,y}`. Other components may
 have uncovered points or invaders.
 
 Choose an opening `x` incident to at least two qualifying pairs whose
 other endpoints are safe under the history test. Both endpoints are
 liberties of the extended chain. One opposing play cannot capture the
 chain or take both endpoints. Whichever free endpoint the owner fills,
-the two associated components become vital. They were empty initially.
-The one opposing stone could only fill a component completely if that
-component were a singleton. In that case closure captures the stone.
-The other pocket guarantees a liberty throughout. This proves the
+the two associated components become vital. If a component is full
+of invaders, closure captures them before checking suicide. Any point
+emptied by a capture is also adjacent to the enlarged chain. The
+opponent cannot fill the last liberty inside a sealed pocket while
+another liberty remains. This proves the
 response without constructing any opponent position.
 
 The solver finds all qualifying endpoints in one depth-first traversal
@@ -160,14 +161,16 @@ valid witness if it still includes two safe, distinct choices.
 In the 21-point region of `two_pockets.txt`, C7 seals C8. The pairs
 with G7, G6 and E3 give the second regions {G8}, {G7,G8} and {E2}
 respectively. The center can even contain an opponent, as shown in
-`invaded_pockets.txt`.
+`invaded_pockets.txt`. In `occupied_pocket.txt` the invader is at
+G8 itself. Closing at G7 captures the stone, creating the second eye.
 
 ### Three gates
 
 The same geometry gives a second theorem. Form a hypergraph whose
 vertices are empty intersections of the target-enclosed region. A set
 of three vertices is an edge if it joins the target and removing that
-set leaves at least two initially empty, fully covered components.
+set leaves at least two fully covered components, counting every
+point even if an invader occupies it at the start.
 The solver works with unordered sets. It generates no opponent boards.
 
 The opening `x` touches the target. Require at least two distinct
@@ -184,8 +187,8 @@ in its row are still free. They are liberties of the joined chain. The
 second opponent play can block just one more, so an available finish
 completes the three-point separator.
 
-The opponent has had at most two placements inside the initially empty
-components. A whole occupied component is one connected enemy chain,
+The opponent has had at most two additional placements.
+A wholly occupied component is one connected enemy chain,
 and closure captures it. A component sealed earlier cannot be filled
 completely while the enclosing chain has spare liberties. Each of the
 two components therefore gives a vital region even after interference.
@@ -211,7 +214,7 @@ cutoff. It separates two cases.
   closure. The intermediate corners on these paths cannot be other gates.
   With `k` groups, deletion adds at most `k − 1` components. Add these
   bounds for the three gates. A sum below one cannot produce two eyes.
-  If there is an invader or more than nine empty non-liberties, at least
+  If more than nine points lack contact with the target, at least
   one component will fail the eye test. Each gate covers at most three
   new points. In this case the bound must reach two. On a tree of target
   liberties the sum gives the exact increase, by counting remaining
@@ -349,8 +352,8 @@ checks both end caps, even if the strips have different lengths.
 `FORCED_LIFE` guarantees the defender can live with a response.
 It does not assert pass-life. A response table needs at least two
 distinct keys `y`, each a current liberty of the marked chain T.
-The goal is to secure two initially empty, fully covered components
-in a region bounded solely by T. A separate empty vital region
+The goal is to secure two fully covered components
+in a region bounded solely by T. A separate vital region
 bounded solely by T can supply one of the two.
 
 * An empty list at `y` means that removing `y` alone gives the

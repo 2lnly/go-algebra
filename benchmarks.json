@@ -1,6 +1,15 @@
 {
   "description": "Authored structural regressions, not a representative tsumego strength benchmark.",
   "cases": [
+    {"id":"defended-link","file":"examples/defended_link.txt","target":"A9","turn":"O","status":"FORCED_LIFE","moves":[]},
+    {"id":"occupied-pocket","file":"examples/occupied_pocket.txt","target":"A9","turn":"X","status":"PROVEN_MIAI_MOVE","moves":["C7","G7","C6","G6","E3"]},
+    {"id":"occupied-pocket-attack","file":"examples/occupied_pocket.txt","target":"A9","turn":"O","status":"FORCED_LIFE","moves":[]},
+    {"id":"occupied-branch","file":"examples/occupied_branch.txt","target":"A8","turn":"X","status":"PROVEN_THREE_GATE_MOVE","moves":["C6","G6","G5","C4","F4"]},
+    {"id":"occupied-branch-attack","file":"examples/occupied_branch.txt","target":"A8","turn":"O","status":"FORCED_LIFE","moves":[]},
+    {"id":"occupied-center-nine","file":"examples/occupied_center_nine.txt","target":"A5","turn":"X","status":"PROVEN_MIAI_MOVE","moves":["C4","B3","D3","C2"]},
+    {"id":"occupied-center-nine-attack","file":"examples/occupied_center_nine.txt","target":"A5","turn":"O","status":"FORCED_LIFE","moves":[]},
+    {"id":"invaded-twelve","file":"examples/invaded_twelve.txt","target":"A6","turn":"X","status":"PROVEN_THREE_GATE_MOVE","moves":["C5","B4","D4","B3","D3","C2"]},
+    {"id":"invaded-twelve-attack","file":"examples/invaded_twelve.txt","target":"A6","turn":"O","status":"FORCED_LIFE","moves":[]},
     {"id":"diagonal-answer","file":"examples/diagonal_answer.txt","target":"A6","turn":"X","status":"PROVEN_FOUR_GATE_MOVE","moves":["D3"]},
     {"id":"occupied-tip","file":"examples/occupied_tip.txt","target":"A6","turn":"X","status":"PROVEN_FOUR_GATE_MOVE","moves":["C4","D4","C3","D3"]},
     {"id":"four-intruders","file":"examples/four_intruders.txt","target":"A6","turn":"X","status":"PROVEN_FOUR_GATE_MOVE","moves":["C4","D4","C3","D3"]},

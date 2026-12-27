@@ -1,6 +1,6 @@
 # Go Algebra Lab
 
-Version 0.31.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.32.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 Find a move to live or kill in Go using geometry, graph theory and
 symmetry. The solver checks each proposed opening on its own.
@@ -55,6 +55,8 @@ Mark B3 as a forbidden ko point and just two symmetries remain. Use
 
 | Try this puzzle | What to look for |
 | --- | --- |
+| [Occupied pocket](examples/occupied_pocket.txt) | After Black C7, select G7 to see the pocket containing the invader at G8. |
+| [Defended link](examples/defended_link.txt) | In [Twin squares](examples/twin_squares.txt) White D7 kills. Black E7 in this setup gives Black a defense at D7 or D6. |
 | [Open ends](examples/open_ends.txt) | Black C12 starts a defense along three sides, with the right wall five points shorter than the left. |
 | [Invaded pairs](examples/invaded_pairs.txt) | Black D4 starts a pairing strategy even with White at B4, C4 and C5. |
 | [Nine intruders](examples/nine_intruders.txt) | Six disjoint pairs guarantee two eyes even with White moving first. |
@@ -206,7 +208,7 @@ python3 audit_intrusions.py --max-side 23 --jobs 4
 
 GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
 and 3.13 for pushes and pull requests. The project uses only Python's standard
-library. The 139 authored regression cases cover 1112 checks under all eight
+library. The 148 authored regression cases cover 1184 checks under all eight
 symmetries. They measure performance on these specific positions, including
 expected refusals. They cannot estimate accuracy on arbitrary tsumego.
 
@@ -250,7 +252,9 @@ have a verified defense.
 | Proof | Starting diagrams |
 | --- | ---: |
 | [Rectangle](FIRST_ATTACK.md) | 72,884 |
-| [Pairing and 2-SAT](EYE_PAIRS.md) | 1,629 |
+| [Pairing and 2-SAT](EYE_PAIRS.md) | 1,596 |
+| [Three gates](RULES.md#three-gates) | 24 |
+| [Two protected pockets](RULES.md#two-protected-pockets-in-a-larger-region) | 9 |
 | [Four gates](RULES.md#four-gates) | 16 |
 
 There are 273 choices of side length and stone location on each
@@ -258,7 +262,7 @@ axis. Reflection reduces these to 142. Transposition makes the two
 axes interchangeable, leaving 142 × 143 / 2 = **10,153** direct
 solves. The audit transforms their proofs to the other 64,376
 placements. It reconstructs each board independently and checks
-379,244 move claims altogether. It fails on any invalid proof or
+379,276 move claims altogether. It fails on any invalid proof or
 unresolved position. The default command checks sides up to seven,
 and GitHub Actions checks through eleven.
 
@@ -276,7 +280,7 @@ counts include diagrams without a reconstructed legal game history.
 | Size | All grids | Valid setups | Marked inputs | Distinct up to symmetry and color | Unresolved inputs |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 2×2 | 81 | 57 | 176 | 16 | 16 |
-| 3×3 | 19,683 | 12,675 | 78,244 | 5,216 | 44,520 |
+| 3×3 | 19,683 | 12,675 | 78,244 | 5,216 | 44,448 |
 
 The audit checks every submitted proof and compares the solver's results
 across each orbit. It also counts orbits independently by Burnside's lemma

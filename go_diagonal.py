@@ -1,0 +1,103 @@
+"""Orient a square so eight free points can protect two eyes.
+
+    a b c d
+    e P f g
+    h i Q j
+    k l m n
+
+The opening f can attach through c or g. Reserve h,l for i. If c
+attaches, close at g or j. Blocking both costs every opposing turn
+away from the reserve, leaving i free to make a diagonal barrier.
+Reflect across d,k for the other anchor. See DIAGONAL.md.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from go_first_attack import rotations
+from go_rectangle import Frame, rows
+
+if TYPE_CHECKING:
+    from go_algebra import Board, Diagram
+
+
+@dataclass(frozen=True)
+class Diagonal:
+    opening: int
+    anchors: tuple[int, int]
+    reserve: tuple[int, int]
+    opposite: int
+    ends: tuple[int, int]
+
+    def required(self) -> frozenset[int]:
+        return frozenset((self.opening, *self.anchors, *self.reserve, self.opposite, *self.ends))
+
+    def guide(self, board: Board) -> dict:
+        c, g = self.anchors
+        j, b = self.ends
+        name = board.coord
+        return {
+            "reserve": [name(p) for p in self.reserve],
+            "opposite": name(self.opposite),
+            "anchors": {name(c): [name(g), name(j)], name(g): [name(c), name(b)]},
+        }
+
+
+def formation(grid: tuple[tuple[int, ...], ...]) -> Diagonal:
+    """Read points in proof coordinates from a checked four-by-four grid."""
+    return Diagonal(grid[1][2], (grid[0][2], grid[1][3]), (grid[2][0], grid[3][1]),
+                    grid[2][1], (grid[2][3], grid[0][1]))
+
+
+def verify_diagonal(diagram: Diagram, move: int, frame: Frame) -> bool:
+    """Check the submitted orientation without finding any alternative."""
+    board = diagram.board
+    if (not diagram.target or diagram.to_play != board.cells[min(diagram.target)]
+            or type(move) is not int or move == diagram.ko):
+        return False
+    try:
+        grid = rows(board, frame)
+    except ValueError:
+        return False
+    if len(grid) != 4 or len(grid[0]) != 4:
+        return False
+    shape = formation(grid)
+    if move != shape.opening:
+        return False
+    area = frozenset(p for row in grid for p in row)
+    boundary = board.boundary(area)
+    # The opening stays on the board through every later friendly
+    # placement, so it alone excludes the entire supplied history.
+    return (len(boundary) == 16 and boundary <= diagram.target
+            and all(board.cells[p] != diagram.to_play for p in area)
+            and all(board.cells[p] == "." for p in shape.required())
+            and all(past[move] != diagram.to_play for past in diagram.forbidden))
+
+
+def squares(diagram: Diagram):
+    """Find exact 4 by 4 nonfriendly components, including occupied points."""
+    board = diagram.board
+    if not diagram.target:
+        return
+    for area in board.regions(board.cells[min(diagram.target)]):
+        if len(area) != 16:
+            continue
+        p = min(area)
+        if p % board.size + 4 > board.size or p // board.size + 4 > board.size:
+            continue
+        if all(p + i * board.size + j in area for i in range(4) for j in range(4)):
+            yield p, p + 3 * board.size, p + 3
+
+
+def plans(diagram: Diagram) -> dict[int, Frame]:
+    result = {}
+    for square in squares(diagram):
+        # The reflection fixing the two free centers just exchanges
+        # the two anchors. Four rotations exhaust the distinct masks.
+        for frame in rotations(square):
+            move = formation(rows(diagram.board, frame)).opening
+            if verify_diagonal(diagram, move, frame):
+                result[move] = frame
+    return result

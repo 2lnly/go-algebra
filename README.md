@@ -1,6 +1,6 @@
 # Go Algebra Lab
 
-Version 0.34.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.35.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 Find a move to live or kill in Go using geometry, graph theory and
 symmetry. The solver checks each proposed opening on its own.
@@ -55,6 +55,7 @@ Mark B3 as a forbidden ko point and just two symmetries remain. Use
 
 | Try this puzzle | What to look for |
 | --- | --- |
+| [Eight intruders](examples/eight_intruders.txt) | Black D4 starts between two opposing stones. B3 and C2 protect the opposite diagonal. |
 | [Private seventeen](examples/private_seventeen.txt) | White C3 starts a kill in a heavily invaded 17×17 chamber. All 19 Black liberties remain open. |
 | [Busy bays](examples/busy_bays.txt) | Black B3 or M3 works despite two invasions. The far end of the same strip can supply a second eye. |
 | [Occupied pocket](examples/occupied_pocket.txt) | After Black C7, select G7 to see the pocket containing the invader at G8. |
@@ -225,7 +226,7 @@ python3 audit_intrusions.py --max-side 23 --jobs 4
 
 GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
 and 3.13 for pushes and pull requests. The project uses only Python's standard
-library. The 160 authored regression cases cover 1280 checks under all eight
+library. The 161 authored regression cases cover 1288 checks under all eight
 symmetries. They measure performance on these specific positions, including
 expected refusals. They cannot estimate accuracy on arbitrary tsumego.
 
@@ -283,9 +284,15 @@ placements. It reconstructs each board independently and checks
 unresolved position. The default command checks sides up to seven,
 and GitHub Actions checks through eleven.
 
-The guarantee is specific to these setups. For example, two
-invaders at C4 and D3 in [Blocked diagonal](examples/blocked_diagonal.txt)
-still give `UNRESOLVED`.
+### Several invaders
+
+In [Blocked diagonal](examples/blocked_diagonal.txt), White already
+occupies C4 and D3. Black can play **D4 or C3**. The [diagonal
+proof](DIAGONAL.md) uses a reflection to exchange two ways of
+connecting. It covers **880 distinct starting diagrams** in the
+4×4 chamber, including four with eight opposing stones. The tests
+check all 1,024 certified openings. Other shapes can still give
+`UNRESOLVED`, including [Double intrusion](examples/double_intrusion.txt).
 
 ### Exhaustive small-board check
 
@@ -457,6 +464,7 @@ must differ from the input and from one another.
 | `PROVEN_FOUR_GATE_MOVE` | Three further friendly plays guarantee life. In `anchors`, take a free neighbor, then a free anchor under that neighbor, then a free finish in that row. |
 | `PROVEN_STRIP_MOVE` | Follow the ordered rows in `strips` or the three sides indicated by `frame`. The number of required plays depends on which closing points get blocked. |
 | `PROVEN_PAIR_MOVE` | After the opening secure one point in each of the [eye_pairs](EYE_PAIRS.md). Answer a move in an untouched pair by taking its mate. |
+| `PROVEN_DIAGONAL_MOVE` | Keep the reserve pair available while following the [diagonal proof](DIAGONAL.md) oriented by the three corners in `frame`. |
 | `PROVEN_RECTANGLE_MOVE` | The three corners in `frame` orient the [rectangle strategy](RECTANGLES.md). Further friendly moves are required. |
 | `PROVEN_KILL_MOVE` | The move captures the target or a structural rule proves that capture can be forced. |
 | `TARGET_ALREADY_ALIVE` | A current structural certificate proves pass-life. |

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.0
+
+- Solve Blocked diagonal at D4 and C3. D4 also works with eight
+  invaders. The editor highlights the two ways to connect, their
+  closing points and the reserve pair.
+- Verify 1,024 openings for 880 distinct starting positions. Of
+  these, 632 returned unresolved in 0.34.0.
+
 ## 0.34.0
 
 - Find a second eye by reversing the unused end of a long strip or

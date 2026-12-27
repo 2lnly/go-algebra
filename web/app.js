@@ -10,6 +10,7 @@ const rules = {
   "three-gates": "Three gates protect two eyes",
   "four-gates": "Connect the pair and make two eyes",
   "strip-life": "Force an eye along the edge",
+  "diagonal-life": "Connect across the diagonal",
   "rectangle-life": "Two eyes inside a rectangle",
   "rectangle-response": "Make two eyes after an invasion",
   "three-sides": "Build two eyes along three sides",
@@ -45,6 +46,7 @@ let gate = null;
 let neighbor = null;
 let stripIndex = 0, stripStep = 1;
 let linkIndex = 0;
+let diagonalIndex = 0;
 const undo = [];
 
 async function request(path, data) {
@@ -124,6 +126,8 @@ function draw() {
   const n = rows.length;
   const pocketMap = view?.pockets;
   const strip = view && report.moves[choice].strips?.[stripIndex];
+  const diagonal = view?.diagonal;
+  const connection = diagonal && Object.keys(diagonal.anchors)[diagonalIndex];
   const rectangle = view?.rectangle;
   const length = Number($("length").value);
   const ring = rectangle && $("show-ring").checked ? new Set(view.required) : null;
@@ -173,7 +177,11 @@ function draw() {
     button.dataset.coord = name;
     if (cell !== ".") button.append(node("span", "", "stone " + cell));
     let mark = "";
-    if (links?.[linkIndex]?.includes(name)) mark = "selected-response";
+    if (diagonal?.reserve.includes(name)) mark = "response";
+    else if (name === diagonal?.opposite) mark = "enclosure";
+    else if (name === connection) mark = "potential";
+    else if (diagonal?.anchors[connection].includes(name)) mark = "finish";
+    else if (links?.[linkIndex]?.includes(name)) mark = "selected-response";
     else if (endpoints.has(name)) mark = "ring-point";
     else if (name === plan?.response || name === sector?.response) mark = "potential";
     else if (sector?.zone.has(name)) mark = "zone";
@@ -244,6 +252,7 @@ function draw() {
   if (sweep.size) changes.push("Rings mark the area to close.");
   if (view?.private) changes.push("Green marks the private space. The other rings mark escape points.");
   if (strip) changes.push("The green ring closes the eye. If blocked, extend at the blue square.");
+  if (diagonal) changes.push("Green marks the connection. The diamonds show ways to close the eye. The blue squares are the reserve pair.");
   if (ring) changes.push("Green marks the required vacancies other than the opening." +
     (view.far_strip ? " The ends of the two side strips may be at different heights." : " The center can contain stones of either color."));
   else if (rectangle) changes.push("Green rings show the first eye. Blue dots show its backing." +
@@ -309,6 +318,7 @@ function render(message = "") {
       $("show-ring").checked = false;
       choice = i;
       linkIndex = 0;
+      diagonalIndex = 0;
       render();
       $("choices").children[i].focus({preventScroll:true});
     };
@@ -319,6 +329,8 @@ function render(message = "") {
   $("reason").hidden = !report;
   $("pocket-map").hidden = !view?.pockets;
   $("strip-map").hidden = !strips;
+  $("diagonal-map").hidden = !view?.diagonal;
+  if (view?.diagonal) renderDiagonal(view.diagonal);
   $("rectangle-map").hidden = !rectangle;
   if (rectangle) {
     $("ring-toggle").hidden = !!view.intruder || (!view.far_strip && view.required.length === rectangle.length * rectangle[0].length);
@@ -604,6 +616,28 @@ $("show-ring").onchange = () => {
   render();
 };
 
+function renderDiagonal(diagonal) {
+  const options = $("diagonal-options");
+  const anchors = Object.keys(diagonal.anchors);
+  options.replaceChildren();
+  anchors.forEach((point, i) => {
+    const b = node("button", point);
+    b.dataset.connection = point;
+    press(b, i === diagonalIndex);
+    b.onclick = () => {
+      diagonalIndex = i;
+      preview = true;
+      render();
+      options.children[i].focus({preventScroll:true});
+    };
+    options.append(b);
+  });
+  const connection = anchors[diagonalIndex];
+  setText("diagonal-guide", "After connecting at " + connection + ", close at " +
+    diagonal.anchors[connection].join(" or ") + ". If both are blocked, the red ring at " +
+    diagonal.opposite + " is free. Secure one of " + diagonal.reserve.join(" and ") + " in every case.");
+}
+
 function renderStrip(strips) {
   const strip = strips[stripIndex];
   const options = $("strip-options");
@@ -666,6 +700,7 @@ async function change(next, mode = tool) {
   $("interference").replaceChildren();
   choice = 0;
   linkIndex = 0;
+  diagonalIndex = 0;
   stripIndex = 0;
   stripStep = 1;
   $("length").value = 1;

@@ -272,6 +272,15 @@ C5, D5, E5, E4 and E3. The verifier floods the original graph for each
 submitted set of four. The generator uses one low-link pass per
 adjacent pair and anchor, at most quadratic work in the region size.
 
+### A diagonal with two connections
+
+In a 4×4 square the [diagonal proof](DIAGONAL.md) permits invaders
+at eight specified points. A reserve pair covers the far center.
+A reflection fixes the opening and exchanges the two connections
+to the wall. Blocking both ways to close the eye uses all opposing
+turns outside the reserve and leaves the far center free. The
+verifier checks the submitted orientation against the original board.
+
 ### Making eyes along strips
 
 Let `e₁…eₙ` be consecutive points in a straight line. All must be

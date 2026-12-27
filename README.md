@@ -1,6 +1,6 @@
 # Go Algebra Lab
 
-Version 0.30.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.31.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 Find a move to live or kill in Go using geometry, graph theory and
 symmetry. The solver checks each proposed opening on its own.
@@ -16,6 +16,11 @@ solver now covers every size from 1×1 to 23×23 on either turn. In that
 isolated setting without ko or prior history, only four dimensions
 lose with the defender first. With the attacker first, six lose.
 See the [full breakdown](#rectangle-coverage).
+
+With one opposing stone already inside and the defender to move, the
+solver finds a verified defense for every placement in rectangles
+with both sides from 3 to 23. Try [Diagonal answer](examples/diagonal_answer.txt).
+White C4 leaves Black D3 in the 4×4 space.
 
 ## Run it
 
@@ -196,11 +201,12 @@ python3 -m unittest -v
 python3 benchmark.py --symmetries
 python3 audit_small.py
 python3 audit_rectangles.py
+python3 audit_intrusions.py --max-side 23 --jobs 4
 ```
 
 GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
 and 3.13 for pushes and pull requests. The project uses only Python's standard
-library. The 134 authored regression cases cover 1072 checks under all eight
+library. The 139 authored regression cases cover 1112 checks under all eight
 symmetries. They measure performance on these specific positions, including
 expected refusals. They cannot estimate accuracy on arbitrary tsumego.
 
@@ -232,6 +238,33 @@ On each turn the audit solves 276 shapes directly and transposes
 claims against independently constructed boards. The expected
 outcomes come from the same mathematical arguments. This measures
 proof consistency and coverage of this specific puzzle family.
+
+### One invasion
+
+The [intrusion audit](audit_intrusions.py) places one white stone
+anywhere in each otherwise empty rectangle with sides from 3 through
+23. The rest of the board is one black chain. Black moves first,
+without a ko restriction or history. All **74,529** starting diagrams
+have a verified defense.
+
+| Proof | Starting diagrams |
+| --- | ---: |
+| [Rectangle](FIRST_ATTACK.md) | 72,884 |
+| [Pairing and 2-SAT](EYE_PAIRS.md) | 1,629 |
+| [Four gates](RULES.md#four-gates) | 16 |
+
+There are 273 choices of side length and stone location on each
+axis. Reflection reduces these to 142. Transposition makes the two
+axes interchangeable, leaving 142 × 143 / 2 = **10,153** direct
+solves. The audit transforms their proofs to the other 64,376
+placements. It reconstructs each board independently and checks
+379,244 move claims altogether. It fails on any invalid proof or
+unresolved position. The default command checks sides up to seven,
+and GitHub Actions checks through eleven.
+
+The guarantee is specific to these setups. For example, two
+invaders at C4 and D3 in [Blocked diagonal](examples/blocked_diagonal.txt)
+still give `UNRESOLVED`.
 
 ### Exhaustive small-board check
 

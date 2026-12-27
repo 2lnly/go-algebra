@@ -32,3 +32,5 @@ jobs:
         run: python go_algebra.py demo
       - name: Verify every enclosed rectangle dimension through 23 by 23
         run: python audit_rectangles.py
+      - name: Verify single invasions through 11 by 11
+        run: python audit_intrusions.py --max-side 11 --jobs 2

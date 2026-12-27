@@ -5,8 +5,9 @@ safe through one opposing turn. Three anchors touch both the pair and the
 target, keeping both chains safe through the second opposing turn. After
 joining them, four choices of finish protect the chain through the third.
 
-Every qualifying set of four vertices leaves at least two empty components
-covered by the enlarged target. Even if the opponent fills a whole component,
+Every qualifying set of four vertices leaves at least two components
+covered by the enlarged target, including any points occupied by invaders.
+Even if the opponent fills a whole component,
 its stones form a connected chain with no liberties when the boundary closes.
 It is captured, leaving a vital region. All calculations use the input graph.
 """
@@ -34,7 +35,8 @@ def _anchor_links(
     if len(anchors) < 3:
         return {}
 
-    # After removing the pair, every remaining point is initially empty.
+    # Count every remaining vertex. An occupied point can be emptied by
+    # capture, so its coverage matters too. Only empty gates are eligible.
     # For each anchor one low-link pass counts the components that would
     # be vital for each possible fourth separator, including local eyes
     # in a larger chamber with an uncontrolled remainder.
@@ -53,7 +55,7 @@ def _anchor_links(
 
 
 @lru_cache(maxsize=4)
-def _pairs(diagram: Diagram) -> tuple[tuple[int, int, tuple[tuple[int, frozenset[int]], ...]], ...]:
+def _pairs(diagram: Diagram, occupied: bool | None) -> tuple[tuple[int, int, tuple[tuple[int, frozenset[int]], ...]], ...]:
     from go_algebra import adjacency, target_chain
 
     if not diagram.target:
@@ -65,19 +67,22 @@ def _pairs(diagram: Diagram) -> tuple[tuple[int, int, tuple[tuple[int, frozenset
     neighbors = adjacency(board.size)
     results = []
     for region in board.regions(target.color):
-        if len(region) < 7 or board.empty_in(region) != region:
+        if len(region) < 7:
             continue
-        liberties = region & target.liberties
-        if len(liberties) < 3 or not board.boundary(region) <= target.stones:
+        empty = board.empty_in(region)
+        if occupied is not None and occupied != (empty != region):
             continue
+        if len(empty) < 7 or len(region & target.liberties) < 3 or not board.boundary(region) <= target.stones:
+            continue
+        wall_neighbors = region & board.boundary(target.stones)
         safe = frozenset(
-            p for p in region
+            p for p in empty
             if all(past[p] != target.color for past in diagram.forbidden)
         )
         graph = {p: region.intersection(neighbors[p]) for p in region}
         for left, adjacent in graph.items():
             for right in adjacent:
-                if right <= left:
+                if right <= left or left not in empty or right not in empty:
                     continue
                 directions = [
                     (x, y) for x, y in ((left, right), (right, left))
@@ -85,14 +90,14 @@ def _pairs(diagram: Diagram) -> tuple[tuple[int, int, tuple[tuple[int, frozenset
                 ]
                 if not directions:
                     continue
-                links = _anchor_links(graph, liberties, safe, left, right)
+                links = _anchor_links(graph, wall_neighbors, safe, left, right)
                 if links:
                     witness = tuple(links.items())
                     results.extend((x, y, witness) for x, y in directions)
     return tuple(results)
 
 
-def four_cuts(diagram: Diagram) -> dict[int, dict[int, dict[int, frozenset[int]]]]:
+def four_cuts(diagram: Diagram, *, occupied: bool | None = None) -> dict[int, dict[int, dict[int, frozenset[int]]]]:
     """Map an opening to its mates, their anchors and each anchor's finishes.
 
     The caller checks the opening with play_once. Each later point excludes
@@ -100,7 +105,7 @@ def four_cuts(diagram: Diagram) -> dict[int, dict[int, dict[int, frozenset[int]]
     work is quadratic in the chamber size, independent of the board limit.
     """
     choices = defaultdict(dict)
-    for x, y, anchors in _pairs(diagram):
+    for x, y, anchors in _pairs(diagram, occupied):
         choices[x][y] = dict(anchors)
     return {x: mates for x, mates in choices.items() if len(mates) >= 2}
 
@@ -120,7 +125,7 @@ def verify_four_cut(
     if not safe_choices(diagram, frozenset({opening}), mates):
         return False
     region = next((r for r in board.regions(target.color) if opening in r), None)
-    if not region or board.empty_in(region) != region or not board.boundary(region) <= target.stones:
+    if not region or not board.boundary(region) <= target.stones:
         return False
     for mate, rows in plans:
         pair = frozenset({opening, mate})
@@ -135,6 +140,6 @@ def verify_four_cut(
             fixed = pair | {anchor}
             if len(finishes) < 4 or not safe_choices(diagram, fixed, finishes):
                 return False
-            if any(len(eye_components(diagram, fixed | {z})) < 2 for z in finishes):
+            if any(len(eye_components(diagram, fixed | {z}, allow_occupied=True)) < 2 for z in finishes):
                 return False
     return True

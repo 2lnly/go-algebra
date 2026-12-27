@@ -95,9 +95,17 @@ class FourCut(unittest.TestCase):
                     self.assertEqual(four_cuts(diagram), expected)
 
     def test_all_reported_sets_have_two_vital_components_and_sufficient_liberties(self):
-        for diagram in (rectangle(), rectangle(3, 5)):
+        base = rectangle()
+        invaded = []
+        for stones in ("B5", "B4", "C4", "B5 B4", "B5 B2 E5 E2"):
+            cells = list(base.board.cells)
+            for name in stones.split():
+                cells[base.board.point(name)] = "O"
+            invaded.append(replace(base, board=Board(6, "".join(cells))))
+        for diagram in (base, rectangle(3, 5), *invaded):
             board, target = diagram.board, target_chain(diagram)
             region, = board.regions("X")
+            self.assertTrue(four_cuts(diagram))
             for x, mates in four_cuts(diagram).items():
                 self.assertGreaterEqual(len(mates), 2)
                 for y, anchors in mates.items():
@@ -145,7 +153,19 @@ class FourCut(unittest.TestCase):
         self.assertFalse(four_cuts(replace(diagram, to_play="O")))
         self.assertFalse(four_cuts(replace(diagram, target=frozenset())))
         invaded = Board(6, diagram.board.cells.replace(".", "O", 1))
-        self.assertFalse(four_cuts(replace(diagram, board=invaded)))
+        puzzle = replace(diagram, board=invaded)
+        self.assertFalse(four_cuts(puzzle, occupied=False))
+        plans = four_cuts(puzzle)
+        self.assertTrue(plans)
+        self.assertEqual(plans, four_cuts(puzzle, occupied=True))
+        self.assertFalse(four_cuts(diagram, occupied=True))
+        for opening, mates in plans.items():
+            self.assertEqual(invaded.cells[opening], ".")
+            for mate, anchors in mates.items():
+                self.assertEqual(invaded.cells[mate], ".")
+                for anchor, finishes in anchors.items():
+                    self.assertEqual(invaded.cells[anchor], ".")
+                    self.assertTrue(all(invaded.cells[p] == "." for p in finishes))
 
     def test_uncovered_rectangle_and_large_room_do_not_get_false_eyes(self):
         self.assertFalse(four_cuts(rectangle(4, 5)))

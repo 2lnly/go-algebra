@@ -81,7 +81,7 @@ def _valid_plan(defense: Diagram, plan: MoveProof) -> bool:
 
     if (plan.goal != "live" or not _opening(defense, plan.move) or not points(plan.eyespace)
             or plan.life is not None or plan.support is not None or plan.pairs != ()
-            or plan.strips != () or plan.frame is not None):
+            or plan.strips != () or plan.frame is not None or plan.links != ()):
         return False
     if plan.rule == "three-gates":
         return (plan.anchors == () and rows(plan.finishes)

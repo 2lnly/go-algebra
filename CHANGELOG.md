@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.31.0
+
+- Cover existing invaders in four-gate proofs. Black D3 now answers
+  White C4 even when the attack is already on the supplied board.
+- Audit all 74,529 single-invader placements in enclosed rectangles
+  of side lengths 3 through 23. Solve 10,153 symmetry classes and
+  check all 379,244 move claims against the corresponding boards.
+- Try a rectangle certificate before computing separators in a single
+  large chamber with at most one invasion. Keep the immediate proof
+  checks first and retain the pairing strategy in narrow chambers.
+
 ## 0.30.0
 
 - Prove life in four-wide rectangles after a single invasion, including

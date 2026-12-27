@@ -123,12 +123,13 @@ def double_cuts(diagram: Diagram) -> dict[int, frozenset[int]]:
     return dict(_pairs(diagram))
 
 
-def eye_components(diagram: Diagram, gates: frozenset[int]) -> tuple[frozenset[int], ...]:
+def eye_components(diagram: Diagram, gates: frozenset[int], *,
+                   allow_occupied: bool = False) -> tuple[frozenset[int], ...]:
     """Check a submitted vertex set by a direct flood, independent of low links.
 
     No stones are played. Every piece of a connected region cut apart by the
-    gates touches at least one gate. Every point of a valid piece must already
-    be vacant and touch the enclosing chain or a gate.
+    gates touches at least one gate. Every point of a valid piece must touch
+    the enclosing chain or a gate. By default it must also start vacant.
     """
     from go_algebra import adjacency, target_chain
 
@@ -139,7 +140,9 @@ def eye_components(diagram: Diagram, gates: frozenset[int]) -> tuple[frozenset[i
     region = next((r for r in board.regions(target.color) if gates <= r), None)
     if not region or not board.boundary(region) <= target.stones:
         return ()
-    allowed = target.liberties | board.empty_in(board.boundary(gates))
+    allowed = board.boundary(target.stones | gates)
+    if not allow_occupied:
+        allowed = board.empty_in(allowed)
     pending = set(region - gates)
     neighbors = adjacency(board.size)
     result = []

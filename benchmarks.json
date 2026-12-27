@@ -1,6 +1,11 @@
 {
   "description": "Authored structural regressions, not a representative tsumego strength benchmark.",
   "cases": [
+    {"id":"diagonal-answer","file":"examples/diagonal_answer.txt","target":"A6","turn":"X","status":"PROVEN_FOUR_GATE_MOVE","moves":["D3"]},
+    {"id":"occupied-tip","file":"examples/occupied_tip.txt","target":"A6","turn":"X","status":"PROVEN_FOUR_GATE_MOVE","moves":["C4","D4","C3","D3"]},
+    {"id":"four-intruders","file":"examples/four_intruders.txt","target":"A6","turn":"X","status":"PROVEN_FOUR_GATE_MOVE","moves":["C4","D4","C3","D3"]},
+    {"id":"linked-intruders","file":"examples/linked_intruders.txt","target":"A6","turn":"X","status":"PROVEN_FOUR_GATE_MOVE","moves":["D3"]},
+    {"id":"blocked-diagonal","file":"examples/blocked_diagonal.txt","target":"A6","turn":"X","status":"UNRESOLVED","moves":[]},
     {"id":"four-corner","file":"examples/four_corner.txt","target":"A7","turn":"X","status":"PROVEN_RECTANGLE_MOVE","moves":["C6"]},
     {"id":"four-middle","file":"examples/four_middle.txt","target":"A7","turn":"X","status":"PROVEN_RECTANGLE_MOVE","moves":["C6","C2"]},
     {"id":"safe-forty-four","file":"examples/safe_forty_four.txt","target":"A13","turn":"O","status":"FORCED_LIFE","moves":[]},

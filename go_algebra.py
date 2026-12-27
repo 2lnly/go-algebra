@@ -17,7 +17,7 @@ from go_strip import Plan as StripPlan
 from go_rectangle import Frame
 from go_twin import Links
 
-VERSION = "0.30.0"
+VERSION = "0.31.0"
 MIAI_RULES = frozenset({"miai-connect", "miai-split", "miai-separator"})
 PAIR_RULES = frozenset({"pair-wall", "pair-pocket", "pair-race"})
 PAIRED_RULES = frozenset({"paired-wall", "paired-pocket", "paired-race"})
@@ -1039,6 +1039,16 @@ def find_moves(diagram: Diagram) -> Recommendation:
         from go_eye_miai import split_candidates
         from go_miai import connection_candidates
 
+        # A single large chamber containing at most one intruder often
+        # admits a linear-size proof. Try it before computing separators.
+        simple = (len(regions) == 1 and len(regions[0]) >= 20
+                  and len(target.stones) + len(regions[0]) == board.size**2
+                  and len(regions[0]) - len(board.empty_in(regions[0])) <= 1)
+        if simple:
+            result = rectangle_result(diagram, result)
+            if result.moves:
+                return result
+
         # An immediate proof always takes priority over a strategy that
         # requires another friendly play. Both start on the input board.
         fallback = [
@@ -1059,15 +1069,7 @@ def find_moves(diagram: Diagram) -> Recommendation:
             ]
             result = try_fallback(diagram, result, triples)
         if not result.moves:
-            from go_four_cut import four_cuts
-
-            quads = [
-                MoveProof("four-gates", p, goal, frozenset(mates),
-                          anchors=tuple((y, tuple(sorted(rows.items())))
-                                        for y, rows in sorted(mates.items())))
-                for p, mates in sorted(four_cuts(diagram).items())
-            ]
-            result = try_fallback(diagram, result, quads)
+            result = try_fallback(diagram, result, four_gate_proofs(diagram, occupied=False))
         if not result.moves:
             from go_strip import strip_plans
 
@@ -1076,22 +1078,8 @@ def find_moves(diagram: Diagram) -> Recommendation:
                 for p, plan in sorted(strip_plans(diagram).items())
             ]
             result = try_fallback(diagram, result, strips)
-        if not result.moves:
-            from go_rectangle import rectangle_plans
-
-            rectangles = [
-                MoveProof("rectangle-life", p, goal, frame=frame)
-                for p, frame in sorted(rectangle_plans(diagram).items())
-            ]
-            result = try_fallback(diagram, result, rectangles)
-        if not result.moves:
-            from go_first_attack import responses
-
-            answers = [
-                MoveProof("rectangle-response", p, goal, frame=frame)
-                for p, frame in sorted(responses(diagram).items())
-            ]
-            result = try_fallback(diagram, result, answers)
+        if not result.moves and not simple:
+            result = rectangle_result(diagram, result)
         if not result.moves:
             from go_three_sides import plans
 
@@ -1104,6 +1092,33 @@ def find_moves(diagram: Diagram) -> Recommendation:
             paired = [MoveProof("pair-life", p, goal, links=links)
                       for p, links in sorted(strategies(diagram).items())]
             result = try_fallback(diagram, result, paired)
+        if not result.moves:
+            result = try_fallback(diagram, result, four_gate_proofs(diagram, occupied=True))
+    return result
+
+
+def four_gate_proofs(diagram: Diagram, *, occupied: bool) -> list[MoveProof]:
+    """Prefer a compact strip or pairing certificate in an invaded chamber."""
+    from go_four_cut import four_cuts
+
+    return [
+        MoveProof("four-gates", p, "live", frozenset(mates),
+                  anchors=tuple((y, tuple(sorted(rows.items()))) for y, rows in sorted(mates.items())))
+        for p, mates in sorted(four_cuts(diagram, occupied=occupied).items())
+    ]
+
+
+def rectangle_result(diagram: Diagram, result: Recommendation) -> Recommendation:
+    """Check the ordinary rectangle before the single-invasion version."""
+    from go_first_attack import responses
+    from go_rectangle import rectangle_plans
+
+    for rule, generator in (("rectangle-life", rectangle_plans), ("rectangle-response", responses)):
+        proofs = [MoveProof(rule, p, result.goal, frame=frame)
+                  for p, frame in sorted(generator(diagram).items())]
+        result = try_fallback(diagram, result, proofs)
+        if result.moves:
+            break
     return result
 
 

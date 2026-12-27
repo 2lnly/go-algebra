@@ -225,11 +225,12 @@ when it passes the two and three thresholds. For full tables call
 
 ### Four gates
 
-In an empty region bounded only by the target chain, a defender can
+In a region bounded only by the target chain, a defender can
 start away from the wall. The following conditions on the initial graph
 suffice for a `four-gates` certificate.
 
-1. The opening `x` has at least two candidate neighbors `y`.
+1. The opening `x` has at least two candidate neighbors `y`. The
+   opening, neighbors, anchors and finishes must all start vacant.
 2. For each pair `{x,y}`, at least three anchors `a` touch both the
    pair and the target. Each anchor is a liberty of both.
 3. Each such triple has at least four finishes `z` touching the
@@ -252,6 +253,15 @@ joined chain. One further enemy play leaves a finish available. As in
 the three-gate proof, a fully occupied pocket is captured at closure
 and both protected components become vital regions. Each friendly turn
 adds a new friendly stone, excluding repetition within the strategy.
+
+Existing enemy stones may lie inside the protected components. Count
+every occupied point in the coverage test as if a capture might free
+it. This ensures every resulting vacancy touches the enlarged target.
+If a whole component is occupied when it closes, its invaders are
+captured. For example, in [Diagonal answer](examples/diagonal_answer.txt)
+White already occupies C4. Black D3 retains two neighboring choices,
+each with enough unoccupied anchors and finishes. The verifier checks
+all four-point cuts against the original chamber including C4.
 
 In `square_sixteen.txt`, C4 has neighbors D4 and C3. With D4 the
 anchors are C5, D5, B4 and E4. Choosing B4 gives five finishes,

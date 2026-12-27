@@ -10,6 +10,7 @@ const rules = {
   "three-gates": "Three gates protect two eyes",
   "four-gates": "Connect the pair and make two eyes",
   "strip-life": "Force an eye along the edge",
+  "rectangle-life": "Two eyes inside a rectangle",
   "split-eyespace": "Split the eyespace",
   "connect-to-life": "Connect to a living chain",
   "extend-eye": "Extend the eye",
@@ -87,6 +88,11 @@ function draw() {
   const n = rows.length;
   const pocketMap = view?.pockets;
   const strip = view && report.moves[choice].strips?.[stripIndex];
+  const rectangle = view?.rectangle;
+  const length = Number($("length").value);
+  const prefix = rectangle?.slice(0, length);
+  const edge = new Set(prefix?.map(row => row[0]));
+  const backing = new Set(prefix?.map(row => row[1]));
   const anchors = view && report.moves[choice].anchors;
   if (!anchors?.[neighbor]) neighbor = null;
   const finishMap = view && (neighbor ? anchors[neighbor] : report.moves[choice].finishes);
@@ -135,6 +141,10 @@ function draw() {
     else if (name === move) mark = preview ? "played" : "move";
     else if (view?.private?.includes(name)) mark = "potential";
     else if (view?.shared?.includes(name)) mark = "enclosure";
+    else if (edge.has(name)) mark = "potential";
+    else if (backing.has(name)) mark = "backing";
+    else if (rectangle?.[length]?.[0] === name) mark = "finish";
+    else if (rectangle?.[length]?.[1] === name) mark = "selected-response";
     else if (strip && name === strip.edge[stripStep]) mark = "potential";
     else if (strip && name === strip.backing[stripStep]) mark = "selected-response";
     else if (strip?.edge.includes(name)) mark = "edge";
@@ -178,6 +188,8 @@ function draw() {
   if (sweep.size) changes.push("Rings mark the area to close.");
   if (view?.private) changes.push("Green marks the private space. The other rings are shared escape points.");
   if (strip) changes.push("The green ring closes the eye. If blocked, extend at the blue square.");
+  if (rectangle) changes.push("Green rings show the first eye. Blue dots show its backing." +
+    (length < rectangle.length ? " Close at the diamond or extend at the square." : ""));
   if (pairPoint) changes.push("Blue squares show two routes to the ring at " + pairPoint + ".");
   if (neighbor) changes.push("The blue ring marks neighbor " + neighbor + ".");
   if (gate) changes.push("The blue square marks " + gate + ". Diamonds show its finishing points.");
@@ -197,6 +209,7 @@ function render(message = "") {
   const triple = report?.status === "PROVEN_THREE_GATE_MOVE";
   const four = report?.status === "PROVEN_FOUR_GATE_MOVE";
   const strips = move?.strips;
+  const rectangle = view?.rectangle;
   const verified = Boolean(move || alive || lost);
   const turn = color[puzzle.turn];
   const verb = report?.goal === "live" ? "live" : "kill";
@@ -205,7 +218,8 @@ function render(message = "") {
       " chain at " + puzzle.target + " · " + count + (count === 1 ? " stone" : " stones") : "";
   const hasTarget = Boolean(puzzle.target);
   $("status").classList.toggle("pending", !verified);
-  setText("status", strips ? turn + " to live · Follow the strip" :
+  setText("status", rectangle ? turn + " to live · Rectangle strategy" :
+    strips ? turn + " to live · Follow the strip" :
     four ? turn + " to live · Three replies needed" :
     triple ? turn + " to live · Two replies needed" : lost ? "Forced capture" : miai ? turn + " to live · Reply needed" : move ? turn + " to " + verb : alive ? "Life certified" :
     report ? "Unresolved" : message ? "Check position" : "Board setup");
@@ -223,6 +237,7 @@ function render(message = "") {
       neighbor = null;
       stripIndex = 0;
       stripStep = 1;
+      $("length").value = 1;
       choice = i;
       render();
       $("choices").children[i].focus({preventScroll:true});
@@ -234,6 +249,8 @@ function render(message = "") {
   $("reason").hidden = !report;
   $("pocket-map").hidden = !view?.pockets;
   $("strip-map").hidden = !strips;
+  $("rectangle-map").hidden = !rectangle;
+  if (rectangle) renderRectangle(rectangle);
   if (strips) renderStrip(strips);
   $("gate-map").hidden = !move?.finishes && !four;
   setText("gate-title", four ? "Neighbor, anchor and finish" : "Response and finish");
@@ -309,6 +326,7 @@ function render(message = "") {
   if (triple) evidence.push("Each row leaves at least three ways to finish.");
   if (four) evidence.push("At least two neighbors, three anchors per neighbor and four finishes per anchor.");
   if (strips) evidence.push(strips.length === 1 ? "One eye is already secure." : "One starting strip and three disjoint reserves.");
+  if (rectangle) evidence.push(rectangle.length + " × " + rectangle[0].length + " empty points · All four sides belong to the target");
   if (view?.private) evidence.push("Private space · " + view.private.join(", ") + " · " + view.shared.length + " shared points");
   if (view?.eyes.length) evidence.push("Vital regions · " + view.eyes.map(group => group.join(", ")).join(" / "));
   if (view?.captured.length) evidence.push("Captured · " + view.captured.join(", "));
@@ -353,6 +371,37 @@ function render(message = "") {
   for (const [key, value] of details) stats.append(node("dt", key), node("dd", String(value)));
   setText("notes", [...report.notes, ...report.rejected_candidates].join(" ") || "Full-board edges and no suicide. This result applies only to the marked chain.");
 }
+
+function renderRectangle(grid) {
+  const h = grid.length, w = grid[0].length;
+  $("length").max = h;
+  const t = Number($("length").value);
+  setText("eye-count", t + (t === 1 ? " point" : " points"));
+  setText("closing-point", t === h ? "The final backing point closes the whole side." :
+    "For this length, close at " + grid[t][0] + ". If blocked, extend at " + grid[t][1] + ".");
+  let plan;
+  if (t >= 5) {
+    plan = "If invading stones remain, capture them at " + grid[0][0] +
+      ". At least four empty points remain in a line. Take a free internal point to split it into two eyes.";
+  } else if (w === 3) {
+    plan = t >= h-2 ? "Every remaining point already touches the enlarged target, giving a separate eye." :
+      "Seal the opposite side at " + grid[t][2] + " if free. Otherwise secure one end of each remaining pair of side points beside an uncovered center.";
+  } else if (h === 5 && t === 4) {
+    plan = w === 4 ? "Every point in the remaining two columns already touches the target." :
+      "Use a clear strip along either short end. If both are disturbed, take " + grid[2][3] +
+      " and connect through " + grid[2][2] + " or " + grid[2][4] + ".";
+  } else {
+    plan = "Start another clear strip at " + [grid[1][w-1], grid[h-1][w-2], grid[h-2][w-1], grid[h-1][1]].join(", ") +
+      ". Only interference in two opposite corners can block all four. Then work from " +
+      grid[h-1][w-2] + " toward " + grid[0][w-1] + " as in the corner proof.";
+  }
+  setText("eye-plan", plan);
+}
+
+$("length").oninput = () => {
+  preview = true;
+  render();
+};
 
 function renderStrip(strips) {
   const strip = strips[stripIndex];
@@ -402,6 +451,7 @@ async function change(next, mode = tool) {
   choice = 0;
   stripIndex = 0;
   stripStep = 1;
+  $("length").value = 1;
   preview = false;
   pairPoint = null;
   report = null;

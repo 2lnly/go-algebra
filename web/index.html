@@ -75,6 +75,14 @@
             <h2 id="rule"></h2>
             <p id="why"></p>
             <div id="evidence"></div>
+            <div id="rectangle-map" hidden>
+              <h3>How to make the second eye</h3>
+              <label for="length">Length of the first eye <output id="eye-count" for="length"></output></label>
+              <input type="range" min="1" max="5" step="1" value="1" id="length">
+              <p id="closing-point"></p>
+              <p id="eye-plan" aria-live="polite"></p>
+              <a href="https://github.com/2lnly/go-algebra/blob/main/RECTANGLES.md" target="_blank" rel="noopener">Read the full proof on GitHub ↗</a>
+            </div>
             <div id="strip-map" hidden>
               <h3>Where to close the eye</h3>
               <div class="buttons" id="strip-options"></div>
@@ -127,6 +135,7 @@
       <p>For <b>three gates</b>, two more plays are needed. The solver checks sets of three points that would seal two eyes. It lists the available responses and which finishing points go with each one.</p>
       <p>For <b>four gates</b>, the opening may start inside the chamber. A neighboring stone and a connection to the target come before the final eye split. Select a neighbor and an anchor to see the possible finishes.</p>
       <p>In a <b>strip</b> proof the target can seal an eye along a row. Open the preview and select any column to compare the closing point with the extension available if it is blocked. The board shows only your opening.</p>
+      <p>For a <b>rectangle</b>, move the slider to see why both a short first eye and a long one let the target live. The slider changes the geometry of the proof. It never plays a response.</p>
       <p><b>No saving move</b> means the opponent can force capture of the target even if its owner plays first. This says nothing about the score elsewhere.</p>
       <p>Try rotating or reflecting the board. These eight symmetries form the group D₄. A valid solution moves with the diagram.</p>
       <p><b>Unresolved</b> means the rules cannot prove a solution. Treat every edge as a real board edge. The editor assumes a standalone position and forbids suicide. For recorded moves and repetition history use the CLI.</p>

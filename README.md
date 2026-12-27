@@ -1,6 +1,6 @@
 # Go Algebra Lab
 
-Version 0.19.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.20.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 A mathematical Go life/death rule engine with **no move-sequence search,
 neural networks, training data, or learned evaluations**.
@@ -12,6 +12,13 @@ unsupported positions return `UNRESOLVED`. It also retains static life analysis
 and a symmetry explorer.
 
 ### Beyond seven points
+
+Choose **Open seventeen** for a 17×17 chamber. Black C18 starts a
+strip inside a 289-point region. Slide the [eye length control](docs/rectangle.png)
+to compare the short and long cases. The [rectangle proof](RECTANGLES.md)
+uses the positions of three corners and requires all four sides to be
+stones of the same target chain. C18 starts a strategy. It takes further
+moves to make the two eyes.
 
 **Private eye** is a 20-point invaded rectangle. White C5 leaves all
 five of Black's liberties untouched. It closes off C4, giving White
@@ -110,6 +117,8 @@ python3 go_algebra.py solve examples/connect_to_life.txt --target C3
 python3 go_algebra.py solve examples/miai_connect.txt --target F3
 python3 go_algebra.py solve examples/invaded_seven.txt --target A9 --turn white
 python3 go_algebra.py solve examples/inner_wall.txt --target A11 --turn white
+python3 go_algebra.py solve examples/open_seventeen.txt --target A19 --turn black
+python3 go_algebra.py solve examples/private_eye.txt --target A7 --turn white
 python3 go_algebra.py solve examples/capture.txt --target C3 --json
 python3 go_algebra.py solve examples/sealed_three.sgf --target A7 --output proof.json --sgf-out result.sgf
 python3 go_algebra.py verify proof.json
@@ -125,7 +134,7 @@ python3 audit_small.py
 
 GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
 and 3.13 for pushes and pull requests. The project uses only Python's standard
-library. The 88 authored regression cases cover 704 checks under all eight
+library. The 93 authored regression cases cover 744 checks under all eight
 symmetries. They measure performance on these specific positions, including
 expected refusals. They cannot estimate accuracy on arbitrary tsumego.
 
@@ -192,6 +201,7 @@ rejects zero-liberty chains but does not reconstruct a legal move history.
 | Three gates | Overlapping sets of three separating points | At least two responses remain before opposition and each has at least three possible finishes. |
 | Four gates | An adjacent pair linked to the target by an anchor | Enough neighbors, anchors and finishes survive interference to secure two vital regions. |
 | Edge strips | The first point in a row backing a line of liberties | Each block of the next closing point leaves the extension free. A second eye is protected or has three reserve strips. |
+| Empty rectangle | A point next to the corner of a sealed rectangle | A long first eye splits into two. A short eye leaves room for another strip or a connection. |
 | Star nakade | The center of an eyespace graph `K1,k`, with 2–4 leaves | The chamber is sealed, its leaves are target liberties, and the wall is secure. |
 | Small-eye capture | Points in a sealed one- or two-point chamber | The decreasing-size capture theorem applies. |
 | Square-four capture | Corners of a sealed four-cycle | The square-four theorem applies with a safe outside wall. |
@@ -297,6 +307,7 @@ must differ from the input and from one another.
 | `PROVEN_THREE_GATE_MOVE` | Two further friendly plays guarantee life. Choose an empty key from `finishes` on the next turn. Take an empty point from that key's list on the following turn. |
 | `PROVEN_FOUR_GATE_MOVE` | Three further friendly plays guarantee life. In `anchors`, take a free neighbor, then a free anchor under that neighbor, then a free finish in that row. |
 | `PROVEN_STRIP_MOVE` | Follow the ordered rows in `strips` to make one or two eyes. The number of required plays depends on which closing points get blocked. |
+| `PROVEN_RECTANGLE_MOVE` | The three corners in `frame` orient the [rectangle strategy](RECTANGLES.md). Further friendly moves are required. |
 | `PROVEN_KILL_MOVE` | The move captures the target or a structural rule proves that capture can be forced. |
 | `TARGET_ALREADY_ALIVE` | A current structural certificate proves pass-life. |
 | `FORCED_CAPTURE` | Even playing first, the target owner cannot prevent capture. The `capture_certificate` records the area, rule and supporting wall. |

@@ -1,0 +1,217 @@
+# Two eyes in one initially empty rectangle
+
+In **Open seventeen**, Black C18 starts a strip along the left wall.
+Close at B17 if possible. If blocked, extend at C17. Repeat down the
+side. The length of the first eye determines the next argument.
+
+The `rectangle-life` rule checks only three ordered corners in the
+original diagram, the enclosing stones, the history and the opening.
+The proof below explains why that geometry always gives a strategy.
+The program never constructs the opposing positions in the proof.
+
+## Hypotheses and coordinates
+
+Let R have rows 1 through h, top to bottom, and columns 1 through d,
+left to right. Assume **h ≥ 6 and d ≥ 3, or h = 5 and d ∈ {4,5}**, allowing
+rotations and reflections. If one side is five and the other is
+longer, use the longer direction as the height. Every point in R
+is empty. Every orthogonal neighbor
+outside R exists and is a stone of the same connected friendly target
+T. In particular the proof requires actual stones beyond all four sides.
+Assume suicide is forbidden, the owner of T moves first at (1,2), this
+opening is legal, and no supplied earlier board has a friendly stone
+anywhere in R. The claim is that the owner can force two vital regions
+for T.
+
+Every future friendly placement here is the first friendly occupation
+of its point. This excludes repetitions of earlier positions, including
+the supplied history. No friendly chain is ever sacrificed. Outside play
+cannot change a rectangle point while T survives.
+
+## A strip
+
+An edge row e1,…,en consists of liberties of T, with T on its outer
+flank and at both ends. Its parallel inner backing row b1,…,bn must
+be clear, and b1 must touch T. Both rows start empty. Play b1.
+After b1 through bi, if i < n, take e(i+1) if free, sealing e1 through
+ei. Otherwise the opponent just took this cap. Play b(i+1), connected
+to bi. The last backing point closes the entire edge. Until closure
+every earlier opposing play was on the designated next cap. Thus e1
+and that next cap are both free liberties before each opposing turn.
+Any opponent deviation can be followed by immediate closure. A fully
+occupied prefix is captured by the closing stone. The entire prefix
+is adjacent to T, so this is a vital region. No stone adjacent to
+the far end of the **backing** row is required.
+
+## First strip and the long-prefix case
+
+Take ei = (i,1), bi = (i,2). Let t be the length of the closed prefix.
+For t < h the cap is (t+1,1). For t = h the backing itself completes
+the enclosure. Immediately before closure e2 through et contain enemy
+stones, since the opponent had to block each earlier cap. They cannot
+have been captured while e1 was still a liberty.
+
+If t ≥ 5 and the opponent filled e1 on the deviation, the closure
+captures the whole prefix and leaves a bare path of length t. Otherwise
+the enemy chain e2 through et has only the liberty e1. The opponent
+cannot fill it, as T has many outside liberties (for instance its
+untouched right edge, except at most two disturbances). Take e1 to
+capture it, leaving an empty path of length t−1 ≥ 4. In both cases the
+opponent moves next. There are at least two internal cut vertices of
+the path. Occupy a free one, separating two vital regions. A lone
+invader occupying an entire resulting singleton is captured. This
+also covers t = h and, for h ≥ 6, t = h−1.
+
+## Three columns and a short first eye
+
+Suppose d = 3 and t ≤ 4. At most two opposing plays can lie outside
+the strip used for the first eye. These are the final deviation and
+the reply to closing the eye. If t ≥ h−2, every remaining point
+outside the eye already touches T. The only interior column is the
+backing itself, and its first remaining point touches the new tip.
+
+Otherwise take (t+1,3) if it is free. This seals the top of the right
+column through row t against the backing. If that entire prefix is
+occupied, its invaders are captured. This gives a second vital region.
+
+If (t+1,3) is occupied, at most one opposing stone can have interfered
+elsewhere. The only remaining points that might lack contact with T
+are in column 2, rows t+2 through h−1. Assign to each such point the
+pair of side liberties in its own row. These pairs are disjoint.
+Occupy the mate of any disturbed pair immediately. Otherwise take
+one point of any untouched pair. Repeat this pairing rule until every
+row has a friendly side stone. Each one joins T through the side wall.
+
+There are 3h−2t−1 residual points. Two possible initial opposing stones
+and at most 2(h−t−2) further placements leave at least h+1 vacancies,
+even ignoring captures. At every stage at most h−t−2 of these can
+fail to touch T. Thus the first eye persists and T is safe throughout.
+At completion every residual vacancy touches T. The enclosing wall
+and the first eye's cap keep the two vital regions separate.
+
+## Five rows with t = 4
+
+The original eye has length four and its cap is (5,1). With width
+four the remaining columns 3 and 4 plus (5,2) all touch T via the
+backing or the exterior wall. A second vital region already exists.
+
+With width five the remaining area consists of columns 3 through 5
+and the extra point (5,2). At most two enemy placements can occur there,
+the deviation allowing closure and one turn after closure.
+
+Use either of two clear horizontal strips from the right, on rows
+1–2 or 5–4 and columns 5 down to 3. Top has cap (1,2). Bottom has
+an extra edge point (5,2) already backed by (4,2) and capped by
+(5,1), so reaching (4,3) closes it too. This bonus point can be
+ignored when checking whether the bottom strip is clear.
+
+If both strips are hit, the three points (3,3), (3,4), (3,5) are
+empty. Play (3,4). Both alternatives (3,3) and (3,5) are liberties
+of this stone and of T. One enemy play can occupy at most one, so
+join T at either remaining point. Every other residual point now
+touches T, including (2,4) and (4,4) via the center. Of sixteen
+residual points at most three contain enemies and two are friendly,
+so a nonempty vital region exists outside the first eye.
+
+## Short prefix and four possible reserves
+
+Assume d ≥ 4 and 1 ≤ t ≤ min(4,h−2). The first eye stays vital while T has other liberties.
+At most two enemy plays can interfere outside the first footprint,
+one deviation allowing closure and one turn immediately after it.
+Consider these strips, each listed from its starting corner.
+
+| Strip | Edge | Backing | Far cap |
+| --- | --- | --- | --- |
+| Top | row 1, columns d down to 3 | row 2, same columns | (1,2) |
+| Right | column d, rows h down to 1 | column d−1, same rows | (0,d) |
+| Bottom | row h, columns d down to 1 | row h−1, same columns | (h,0) |
+| Left | column 1, rows h down to t+2 | column 2, same rows | (t+1,1) |
+
+Each starting backing point touches the external wall. Top terminates
+against the opening stone, including when t = 1 and (2,2) is empty.
+Left has h−t−1 ≥ 1 cells on each row. For h = 7 and t = 4 its
+opening (7,2) touches (8,2), and backing through (6,2) suffices because
+(5,1) is the cap. For t = h−2, Left is a singleton closed immediately
+by (h,2). In this case the last backing point of Bottom, (h−1,1),
+is already the friendly cap of the first eye. Stop at (h−1,2), which
+completes the backing and seals the whole bottom row. Ignore this
+already occupied friendly cap when checking for enemy interference.
+
+An untouched strip makes the second eye by the strip argument. The
+only intersections of footprints are Top with Right, Right with Bottom,
+and Bottom with Left. Thus two stones meeting all four must consist
+of one in the upper-right 2×2 corner and one in the lower-left 2×2
+corner. In particular **every other point** outside the first footprint
+is still empty in this exceptional case.
+
+## Rounding the obstructed corner
+
+Use Right from the bottom up. Name the nine upper-right points
+
+```text
+             d−2   d−1    d
+    row 1     w     v     u
+    row 2     W     V     U
+    row 3     r     s     t'
+```
+
+Exactly one of u,v,U,V is initially obstructed. March up the right edge
+until closure or until s has been played. All opposing replies needed
+to get to s lie in column d from row h−1 through row 3. Neither other
+corner disturbance nor the original left strip touches this march.
+
+After the opponent's answer to s, take U if free. This closes the
+edge through row 3. For width four, w is the friendly opening stone
+(1,2). If U is occupied but V free, take V. This automatically closes
+the edge plus v. If both U and V are occupied, W = (2,2) is already
+friendly for t ≥ 2. For t = 1, take W directly next to w. In either
+case the extra pocket V and v is now also enclosed and vital.
+
+The remaining argument assumes width at least five.
+If U is occupied but V free, play V. After the
+reply take u if free, otherwise v if free. The former caps the edge,
+and the latter completes its backing. If both are occupied, play w.
+Indeed three enemy stones U,u,v are then accounted for by the original
+corner disturbance and the replies to s and V. Thus w is free. The
+boundary closes around the right edge and the extra point v, also
+adjacent to T.
+
+The only remaining case immediately after the answer to s has **both
+U and V occupied**. They account for the original corner disturbance
+and the reply to s. Therefore w,W,r,u,v and the top two rows from
+column 3 through d−2 are clear. Play W. It has at least the liberties
+w and r. If w is free after the reply, play w. This connects W to T
+and encloses the right edge plus V and v. Every point enclosed touches
+T or the connected extension.
+
+If instead the opponent plays w, play v. It touches T and closes
+the same pocket except v. The only potentially disconnected wall stone
+is W. It may already be connected, in which case the two eyes suffice.
+Otherwise W has both r and its left neighbor as liberties. Take r if
+free after the reply. It connects to s. If r is blocked, extend W one
+point left on row 2. That point is free because w and r were the two
+forced enemy placements. Continue to the left as follows.
+
+* At a new disconnected tip (2,c) with 3 ≤ c ≤ d−3 the points (1,c) and
+  (2,c−1) are free. Connect through (1,c) if it stays free. If the
+  opponent occupies (1,c), extend to (2,c−1).
+* The only opposing plays before each such extension were exactly w,
+  r, and the points on row 1 above earlier tips. There is no turn to
+  block the next row-2 point as well. A play there instead permits
+  immediate connection through row 1.
+* If t ≥ 2 then (2,2) is already friendly, so reaching (2,3)
+  completes the connection. If t = 1 then (2,2) is empty until needed.
+  Playing it joins (1,2), the original opening. For d = 5, W itself
+  is at (2,3), so these same endpoint cases apply immediately.
+
+Until connection the detached chain always has two liberties before
+each enemy turn. The right pocket still has a vacancy at closure, in
+particular the original bottom-right corner. Neither this pocket nor
+the first eye can be the first one filled by the enemy. T would retain
+a liberty in the other, and the detached chain has outside liberties.
+Filling the last point would leave the entire opposing component
+enclosed without capturing a wall stone, and hence be suicide. The
+connection therefore yields two vital regions of the same chain.
+
+This is a sufficient dimension bound. It makes no claim for smaller
+rectangles or for a missing side of the enclosing wall.

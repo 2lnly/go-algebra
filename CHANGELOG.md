@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.20.0
+
+- Prove life in fully surrounded empty rectangles with sides at least
+  3 and 6, as well as 4×5 and 5×5. Use three ordered corners as the
+  certificate, including after rotation or reflection.
+- Document the geometric proof, including opposite-corner interference.
+  Add a slider to explore how the length of the first eye affects the
+  second-eye argument.
+- Add five examples from 18 to 289 empty points and check the proof
+  geometry up to the maximum supported board size.
+
 ## 0.19.0
 
 - Prove captures inside invaded chambers of any size when one chain

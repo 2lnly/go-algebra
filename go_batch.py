@@ -165,6 +165,9 @@ def print_batch(batch: dict) -> None:
             if proof.get("strips"):
                 starts = [s["backing"][0] for s in proof["strips"][1:]]
                 label += " (reserves " + "/".join(starts) + ")" if starts else " (second eye)"
+            if proof.get("frame"):
+                origin, end, across = proof["frame"]
+                label += f" ({origin} toward {end}, across to {across})"
             labels.append(label)
         source = f"  [from {item['reused_from']}]" if "reused_from" in item else ""
         print(f"{item['file']}  {report['to_play']}  {report['status']}  {', '.join(labels)}{source}".rstrip())

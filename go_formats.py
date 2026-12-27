@@ -12,6 +12,8 @@ import math
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from go_rectangle import Frame
+
 from go_algebra import (
     VERSION, AnchorPlans, Assignments, Board, Certificate, Diagram, MoveProof, MIAI_RULES, RULE_REASONS,
     PAIR_RULES, PAIRED_RULES, STRATEGY_STATUS, StripPlan,
@@ -126,6 +128,12 @@ def strips_from_json(board: Board, value: object) -> StripPlan:
             raise ValueError("A strip needs an edge and a backing row.")
         result.append((row(strip["edge"]), row(strip["backing"])))
     return tuple(result)
+
+
+def frame_from_json(board: Board, value: object) -> Frame:
+    if not isinstance(value, list) or len(value) != 3:
+        raise ValueError("A rectangle proof needs three ordered corners.")
+    return tuple(point_from_json(board, point) for point in value)
 
 
 def position_from_json(value: object) -> Diagram:
@@ -270,6 +278,8 @@ def verify_bundle(bundle: object, expected: Diagram | None = None) -> dict:
             allowed.add("anchors")
         if rule == "strip-life":
             allowed.add("strips")
+        if rule == "rectangle-life":
+            allowed.add("frame")
         if set(value) - allowed:
             raise ValueError("Unknown field in move proof.")
         point = point_from_json(board, value.get("move"))
@@ -283,7 +293,8 @@ def verify_bundle(bundle: object, expected: Diagram | None = None) -> dict:
             pairs=assignments_from_json(board, value.get("pairs")) if value["rule"] in PAIR_RULES else (),
             finishes=assignments_from_json(board, value.get("finishes")) if rule == "three-gates" else (),
             anchors=anchors_from_json(board, value.get("anchors")) if rule == "four-gates" else (),
-            strips=strips_from_json(board, value.get("strips")) if rule == "strip-life" else ())
+            strips=strips_from_json(board, value.get("strips")) if rule == "strip-life" else (),
+            frame=frame_from_json(board, value.get("frame")) if rule == "rectangle-life" else None)
         _validate_witness_fields(diagram, proof)
         if not verify_move_proof(diagram, proof):
             raise ValueError(f"Move {board.coord(point)} failed certificate verification.")
@@ -615,5 +626,9 @@ def export_sgf(diagram: Diagram, report: dict) -> str:
         for i, strip in enumerate(move.get("strips", [])):
             name = f"Reserve {i}" if i else "First strip"
             comment += f" {name} · edge {' '.join(strip['edge'])} · backing {' '.join(strip['backing'])}."
+        if move.get("frame"):
+            origin, end, across = move["frame"]
+            comment += f" Rectangle from {origin} toward {end}, across to {across}. See RECTANGLES.md."
+            marks = "SQ" + "".join(f"[{coord(board.point(p))}]" for p in move["frame"])
         variants.append(f"(;{color}[{point}]{marks}C[{escape(comment)}])")
     return "(;" + properties + "".join(variants) + ")\n"

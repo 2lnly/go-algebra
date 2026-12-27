@@ -295,6 +295,23 @@ The `strip-life` witness stores both rows in order. In `four_bays.txt`
 the first proposed opening is B11. Close at C12 if available. If C12
 is blocked, take C11 and apply the same rule to the next column.
 
+### Empty rectangles
+
+The [rectangle theorem](RECTANGLES.md) handles all empty rectangles
+with one side at least six and the other at least three, plus 4×5
+and 5×5. The four walls must exist and belong to a single target
+chain. No prior position may contain a friendly stone in the chamber.
+For smaller rectangles other rules can already prove life or capture.
+
+The `rectangle-life` certificate is the ordered triple of corners
+`[origin, end, across]`. Orient the chamber with the origin at top
+left, the end at bottom left and the across point at top right.
+The opening is the point immediately to the right of the origin.
+Verify the interior, dimensions, exterior perimeter, history and
+opening directly. The proof accounts for two opposing plays that can
+interfere away from the first strip and the case where those plays
+obstruct opposite corners. No future boards are checked.
+
 ## Immediate capture
 
 For `last-liberty` the attacker plays the only point in `L(T)`. The verifier

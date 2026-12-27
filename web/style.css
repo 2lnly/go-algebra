@@ -77,7 +77,12 @@ select { max-width: 100%; padding: 6px; background: none; font: bold 25px Georgi
 .mark.selected-response { width: 55%; height: 55%; background: #174f9c; border: 2px solid white; box-shadow: 0 0 0 3px #174f9c66; border-radius: 12% }
 .mark.potential { width: 47%; height: 47%; border: 3px solid #126453; border-radius: 50%; background: #e9fff4b3 }
 .mark.finish { width: 36%; height: 36%; transform: rotate(45deg); border: 2px solid white; background: #923c1d }
-#pocket-map, #pair-map, #gate-map, #strip-map { border-radius: 12px; padding: 14px; margin-top: 15px; background: #f0f3ed }
+#pocket-map, #pair-map, #gate-map, #strip-map, #rectangle-map { border-radius: 12px; padding: 14px; margin-top: 15px; background: #f0f3ed }
+#rectangle-map label { display: flex; align-items: center; justify-content: space-between; font-size: 14px }
+#eye-count { color: var(--green); font-weight: 650 }
+#length { width: 100%; accent-color: var(--green); cursor: pointer; min-height: 24px; margin: 3px 0 }
+#rectangle-map p, #rectangle-map a { font-size: 13px; line-height: 1.55; margin-bottom: 8px }
+#rectangle-map a { color: var(--green); text-decoration: underline; text-underline-offset: 3px }
 #strip-options { width: fit-content; flex-wrap: wrap }
 #strip-map p { margin: 10px 0; font-size: 13px }
 #strip-steps { display: flex; gap: 6px; flex-wrap: wrap }

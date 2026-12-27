@@ -1,6 +1,6 @@
 # Go Algebra Lab
 
-Version 0.35.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.36.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 Find a move to live or kill in Go using geometry, graph theory and
 symmetry. The solver checks each proposed opening on its own.
@@ -226,7 +226,7 @@ python3 audit_intrusions.py --max-side 23 --jobs 4
 
 GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
 and 3.13 for pushes and pull requests. The project uses only Python's standard
-library. The 161 authored regression cases cover 1288 checks under all eight
+library. The 162 authored regression cases cover 1296 checks under all eight
 symmetries. They measure performance on these specific positions, including
 expected refusals. They cannot estimate accuracy on arbitrary tsumego.
 
@@ -293,6 +293,12 @@ connecting. It covers **880 distinct starting diagrams** in the
 4×4 chamber, including four with eight opposing stones. The tests
 check all 1,024 certified openings. Other shapes can still give
 `UNRESOLVED`, including [Double intrusion](examples/double_intrusion.txt).
+
+In **[Four intruders](docs/diagonal-attack.png)**, switch to White. Even with all four
+corners occupied, Black can survive a fifth attack. [Quarter
+turns](DIAGONAL.md#when-the-attacker-moves-first) pair up every
+point with another attack that allows the same defense. For
+example, either B4 or C4 leaves Black D4.
 
 ### Exhaustive small-board check
 

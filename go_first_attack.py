@@ -73,11 +73,15 @@ def _chamber(diagram: Diagram, frame: Frame):
 
 
 def verify_reserve(diagram: Diagram, frame: Frame) -> bool:
-    """With a clear protected set the defender has all four directions."""
+    """Check the four directions for a rectangle or a 4 by 4 diagonal."""
     if not diagram.target or diagram.to_play == diagram.board.cells[min(diagram.target)]:
         return False
     checked = _chamber(diagram, frame)
-    return checked is not None and not checked[1]
+    if checked is not None:
+        return not checked[1]
+    from go_diagonal import verify_rotations
+
+    return verify_rotations(diagram, frame)
 
 
 def reserve(diagram: Diagram) -> Frame | None:
@@ -113,11 +117,15 @@ def responses(diagram: Diagram) -> dict[int, Frame]:
 
 
 def sectors(diagram: Diagram, frame: Frame) -> list[dict]:
-    """Describe four disjoint rectangles using two corners each."""
+    """Describe disjoint attack zones using two corners each."""
     board = diagram.board
     result = []
     base = rows(board, frame)
     h, w = len(base), len(base[0])
+    if h == w == 4:
+        from go_diagonal import zones
+
+        return zones(board, frame)
     if w <= 5:
         # Split into halves. For odd lengths assign the middle line to
         # the lower or right half, fixing the tie deterministically.

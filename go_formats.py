@@ -244,7 +244,7 @@ def verify_rectangle_defense(diagram: Diagram, value: object) -> None:
     from go_first_attack import sectors, verify_reserve
 
     if not isinstance(value, dict) or set(value) != {"frame", "sectors"}:
-        raise ValueError("A rectangle defense needs a frame and its four sectors.")
+        raise ValueError("A rectangle defense needs a frame and its attack zones.")
     frame = frame_from_json(diagram.board, value["frame"])
     if not verify_reserve(diagram, frame):
         raise ValueError("The rectangle cannot guarantee life against the first attack.")
@@ -663,6 +663,15 @@ def eye_instructions(links: list[list[str]]) -> list[str]:
 def rectangle_instructions(defense: dict) -> list[str]:
     """Give one reply per sector, plus a default when the outer band stays clear."""
     sectors = defense["sectors"]
+    if "diagonal" in sectors[0]:
+        lines = []
+        for s in sectors:
+            a, b = s["diagonal"]["reserve"]
+            lines.append(f"After {s['from']} or {s['to']}, defend at {s['response']}. "
+                         f"Keep {a} and {b} in reserve.")
+        lines.append(f"After a pass or a play elsewhere, defend at {sectors[0]['response']}. "
+                     "Follow the diagonal strategy in DIAGONAL.md.")
+        return lines
     lines = [
         f"If the attack is in the rectangle from {s['from']} to {s['to']}, respond at {s['response']}."
         for s in sectors
@@ -710,9 +719,11 @@ def export_sgf(diagram: Diagram, report: dict) -> str:
             message += " " + " ".join(plan_instructions(plan))
     if report.get("rectangle_defense"):
         defense = report["rectangle_defense"]
-        properties += "SQ" + "".join(f"[{coord(board.point(s['response']))}]" for s in defense["sectors"])
+        replies = dict.fromkeys(s["response"] for s in defense["sectors"])
+        properties += "SQ" + "".join(f"[{coord(board.point(p))}]" for p in replies)
         message += " Squares mark the defensive replies. " + " ".join(rectangle_instructions(defense))
-        message += " See FIRST_ATTACK.md."
+        if "diagonal" not in defense["sectors"][0]:
+            message += " See FIRST_ATTACK.md."
     if report.get("reply_certificate"):
         table = report["reply_certificate"]
         properties += "SQ" + "".join(f"[{coord(board.point(p))}]" for p in table)

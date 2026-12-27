@@ -17,7 +17,7 @@ from go_strip import Plan as StripPlan
 from go_rectangle import Frame
 from go_twin import Links
 
-VERSION = "0.35.0"
+VERSION = "0.36.0"
 MIAI_RULES = frozenset({"miai-connect", "miai-split", "miai-separator"})
 PAIR_RULES = frozenset({"pair-wall", "pair-pocket", "pair-race", "pair-private"})
 PAIRED_RULES = frozenset({"paired-wall", "paired-pocket", "paired-race", "paired-private"})
@@ -1057,6 +1057,12 @@ def find_moves(diagram: Diagram) -> Recommendation:
             links = strategies(diagram).get(None)
             if links:
                 return replace(result, status="FORCED_LIFE", links=links, rejected=(), notes=())
+            if any(len(r) == 16 for r in regions):
+                from go_diagonal import reserve as diagonal_reserve
+
+                frame = diagonal_reserve(diagram)
+                if frame is not None:
+                    return replace(result, status="FORCED_LIFE", reserve=frame, rejected=(), notes=())
     if goal == "live" and not result.moves:
         from go_double_cut import double_cuts
         from go_eye_miai import split_candidates
@@ -1512,7 +1518,7 @@ def print_moves(diagram: Diagram, report: dict | None = None) -> None:
     if report.get("rectangle_defense"):
         from go_formats import rectangle_instructions
 
-        print("  No forced kill. Match the attack to a rectangle between the indicated corners.")
+        print("  No forced kill. Match the attack to its zone.")
         for line in rectangle_instructions(report["rectangle_defense"]):
             print("    " + line)
     if report.get("defense_plans"):

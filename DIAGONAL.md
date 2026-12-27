@@ -87,6 +87,41 @@ All friendly stones persist. In particular f distinguishes every
 subsequent board from the supplied history. Each friendly move
 occupies a new point, excluding repetition within the construction.
 
+## When the attacker moves first
+
+Allow enemies on any subset of the four corners a,d,k,n. Require
+the other twelve points to be empty and all four central points to
+be clear of earlier friendly occupation. In this setting one more
+attack still leaves a defense.
+
+Partition the square into the following pairs. Equal letters label
+the two points of each pair.
+
+    F F C H
+    A A C H
+    D G E E
+    D G B B
+
+In the orientation used above, **e and P** form the first pair
+and **m and n** form the second. Either attack misses the eight
+points required for opening f. Rotate both pairs and the opening
+together by quarter turns. The eight resulting pairs cover every
+point exactly once. The following table uses the coordinates of
+[Four intruders](examples/four_intruders.txt).
+
+| Attack in either pair | Defend | Reserve |
+| --- | --- | --- |
+| B4 or C4, D2 or E2 | D4 | B3 and C2 |
+| D5 or D4, B3 or B2 | D3 | C5 and B4 |
+| E3 or D3, C5 or B5 | C3 | E4 and D5 |
+| C2 or C3, E4 or E5 | C4 | D2 and E3 |
+
+Ignore occupied points. A pass or outside play permits any of the
+four openings. The attack cannot capture T because the eight
+noncorner points along the wall are liberties. Each defensive
+opening lies outside its attack pair. It is a first friendly
+occupation and stays on the board throughout the construction.
+
 ## Counting the covered positions
 
 The group of eight rotations and reflections of the square acts on

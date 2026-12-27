@@ -13,7 +13,7 @@ Reflect across d,k for the other anchor. See DIAGONAL.md.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from go_first_attack import rotations
@@ -100,4 +100,42 @@ def plans(diagram: Diagram) -> dict[int, Frame]:
             move = formation(rows(diagram.board, frame)).opening
             if verify_diagonal(diagram, move, frame):
                 result[move] = frame
+    return result
+
+
+def verify_rotations(diagram: Diagram, frame: Frame) -> bool:
+    """All four defenses must work on the same input. No attack is played."""
+    if not diagram.target or diagram.to_play == diagram.board.cells[min(diagram.target)]:
+        return False
+    try:
+        grid = rows(diagram.board, frame)
+    except ValueError:
+        return False
+    if len(grid) != 4 or len(grid[0]) != 4:
+        return False
+    defense = replace(diagram, to_play=diagram.board.cells[min(diagram.target)], ko=None)
+    for direction in rotations(frame):
+        shape = formation(rows(diagram.board, direction))
+        if not verify_diagonal(defense, shape.opening, direction):
+            return False
+    return True
+
+
+def reserve(diagram: Diagram) -> Frame | None:
+    return next((frame for frame in squares(diagram) if verify_rotations(diagram, frame)), None)
+
+
+def zones(board: Board, frame: Frame) -> list[dict]:
+    """The four rotations of e,P and m,n partition the entire square."""
+    result = []
+    for direction in rotations(frame):
+        grid = rows(board, direction)
+        shape = formation(grid)
+        for left, right in ((grid[1][0], grid[1][1]), (grid[3][2], grid[3][3])):
+            result.append({
+                "from": board.coord(left), "to": board.coord(right),
+                "response": board.coord(shape.opening),
+                "frame": [board.coord(p) for p in direction],
+                "diagonal": shape.guide(board),
+            })
     return result

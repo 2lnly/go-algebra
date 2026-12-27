@@ -423,6 +423,15 @@ negation. A `FORCED_LIFE` report can give the pairs directly. A
 `pair-life` move proof includes a separate opening to play first.
 Only the matching and the marked board are needed for verification.
 
+### Eight pairs of attacks
+
+In a 4×4 chamber the four rotations of a diagonal defense work
+simultaneously when the only invaders are at corners. [Two pairs
+per rotation](DIAGONAL.md#when-the-attacker-moves-first) partition
+the chamber. Each pair avoids the eight points required for its
+response. The `rectangle_defense` certificate includes these zones
+and the corresponding reserve and connection points.
+
 ### Four attack zones
 
 For a fully enclosed rectangle at least 6×6, protect the outer two

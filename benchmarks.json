@@ -25,6 +25,7 @@
     {"id":"diagonal-answer","file":"examples/diagonal_answer.txt","target":"A6","turn":"X","status":"PROVEN_FOUR_GATE_MOVE","moves":["D3"]},
     {"id":"occupied-tip","file":"examples/occupied_tip.txt","target":"A6","turn":"X","status":"PROVEN_FOUR_GATE_MOVE","moves":["C4","D4","C3","D3"]},
     {"id":"four-intruders","file":"examples/four_intruders.txt","target":"A6","turn":"X","status":"PROVEN_FOUR_GATE_MOVE","moves":["C4","D4","C3","D3"]},
+    {"id":"four-intruders-attack","file":"examples/four_intruders.txt","target":"A6","turn":"O","status":"FORCED_LIFE","moves":[]},
     {"id":"linked-intruders","file":"examples/linked_intruders.txt","target":"A6","turn":"X","status":"PROVEN_FOUR_GATE_MOVE","moves":["D3"]},
     {"id":"blocked-diagonal","file":"examples/blocked_diagonal.txt","target":"A6","turn":"X","status":"PROVEN_DIAGONAL_MOVE","moves":["D4","C3"]},
     {"id":"eight-intruders","file":"examples/eight_intruders.txt","target":"A6","turn":"X","status":"PROVEN_DIAGONAL_MOVE","moves":["D4"]},

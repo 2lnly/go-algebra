@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.36.0
+
+- Defend a 4×4 square with the attacker moving first and any
+  subset of the corners already occupied by opponents.
+- Show all eight pairs of attacks and their rotated answers in the
+  editor. Check the partition and the answers without playing a move.
+
 ## 0.35.0
 
 - Solve Blocked diagonal at D4 and C3. D4 also works with eight

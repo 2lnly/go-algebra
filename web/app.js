@@ -417,7 +417,9 @@ function render(message = "") {
   if (defense) why = "The attack can occupy at most one response point. The defender takes a free one. If its row lists finishes, take a free finish on the following turn.";
   if (plan) why = "No first attack blocks every plan. Select the attack to remove unavailable rows, then choose a remaining defense.";
   if (report.eye_pairs) why = "Each pair protects the space inside the chain. Taking one point from each pair guarantees a separate one-point eye and a second protected region.";
-  if (sectors) why = "Select the zone containing the first attack. Each zone has a safe opening on the other side of the chamber.";
+  if (sectors) why = sectors[0].diagonal ?
+    "Four rotations cover every attack. Select a pair containing the attack to see the safe diagonal opening. Occupied corners can be ignored." :
+    "Select the zone containing the first attack. Each zone has a safe opening on the other side of the chamber.";
   if (!verified) why = "None of the current rules proves a winning move here. The puzzle may still have a solution.";
   setText("why", why);
   const evidence = [];
@@ -559,7 +561,16 @@ function renderSectors(sectors) {
     };
     buttons.append(b);
   });
-  const {zone, frame, response} = selectedSector();
+  const {zone, frame, response, diagonal} = selectedSector();
+  $("sector-proof").href = "https://github.com/2lnly/go-algebra/blob/main/" +
+    (diagonal ? "DIAGONAL.md#when-the-attacker-moves-first" : "FIRST_ATTACK.md");
+  if (diagonal) {
+    const when = zone.size ? "After " + [...zone].join(" or ") : "After a pass or a play elsewhere";
+    setText("sector-guide", when + ", defend at " + response + ". Keep " +
+      diagonal.reserve.join(" and ") + " in reserve. Connect at " +
+      Object.keys(diagonal.anchors).join(" or ") + ".");
+    return;
+  }
   const when = zone.size ? "For any of the " + zone.size + " marked attacks" : "If the outer layers stay clear";
   setText("sector-guide", when + ", defend at " + response + ". Build the first eye from " +
     frame[0] + " toward " + frame[1] + ".");

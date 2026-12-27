@@ -75,6 +75,12 @@
             <h2 id="rule"></h2>
             <p id="why"></p>
             <div id="evidence"></div>
+            <div id="strip-map" hidden>
+              <h3>Where to close the eye</h3>
+              <div class="buttons" id="strip-options"></div>
+              <p id="strip-guide"></p>
+              <div id="strip-steps"></div>
+            </div>
             <div id="gate-map" hidden>
               <h3 id="gate-title"></h3>
               <p id="gate-instructions"></p>
@@ -120,6 +126,7 @@
       <p>For <b>miai</b>, you still have to respond. After the other player moves, choose a free point marked with a blue square. The opponent can block at most one.</p>
       <p>For <b>three gates</b>, two more plays are needed. The solver checks sets of three points that would seal two eyes. It lists the available responses and which finishing points go with each one.</p>
       <p>For <b>four gates</b>, the opening may start inside the chamber. A neighboring stone and a connection to the target come before the final eye split. Select a neighbor and an anchor to see the possible finishes.</p>
+      <p>In a <b>strip</b> proof the target can seal an eye along a row. Open the preview and select any column to compare the closing point with the extension available if it is blocked. The board shows only your opening.</p>
       <p><b>No saving move</b> means the opponent can force capture of the target even if its owner plays first. This says nothing about the score elsewhere.</p>
       <p>Try rotating or reflecting the board. These eight symmetries form the group D₄. A valid solution moves with the diagram.</p>
       <p><b>Unresolved</b> means the rules cannot prove a solution. Treat every edge as a real board edge. The editor assumes a standalone position and forbids suicide. For recorded moves and repetition history use the CLI.</p>

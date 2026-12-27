@@ -259,6 +259,42 @@ C5, D5, E5, E4 and E3. The verifier floods the original graph for each
 submitted set of four. The generator uses one low-link pass per
 adjacent pair and anchor, at most quadratic work in the region size.
 
+### Making eyes along strips
+
+Let `e₁…eₙ` be consecutive empty points in a straight line, all
+liberties of the target. The parallel backing row `b₁…bₙ` is empty,
+with `bᵢ` next to `eᵢ`. Require `n ≥ 2`, and require `b₁` to touch
+the target. The opposite flank and both ends of the edge row are
+bounded by the target or by the edge of the board. Check prior friendly
+occupation on every possible friendly placement, including all reserve
+strips. The original ko prohibition only applies to the opening.
+
+Start at `b₁`. After extending through `bᵢ`, take `eᵢ₊₁` on the next
+friendly turn if it is free. This closes an eye along `e₁…eᵢ`. If
+blocked, extend to `bᵢ₊₁`. At the end, the last backing stone closes
+the whole strip. This is a single invariant for all lengths.
+
+Before each opposing turn prior to closure, the earlier opposing plays
+must have occupied exactly `e₂…eᵢ`. Otherwise the defender could have
+closed already. Thus `e₁` and `eᵢ₊₁` are distinct liberties and target
+capture is impossible. Occupying the latter leaves the next backing
+point free. Every friendly stone joins the target. At closure a wholly
+occupied edge prefix is captured. Any remaining vacancy in the prefix
+touches the target, making it a vital region.
+
+One separate vital region bounded solely by the target suffices for
+the other eye. Otherwise require **three reserve strips**. All four
+strips must be pairwise disjoint, including backing rows. The generator
+finds a triangle in the disjointness graph of the possible reserves.
+Only the last opponent play before closure can lie outside the starting
+strip. One more play occurs before the next friendly turn. At most two
+reserves can be touched, so repeat the strip argument on an untouched
+one. The first eye persists. No opponent position is constructed.
+
+The `strip-life` witness stores both rows in order. In `four_bays.txt`
+the first proposed opening is B11. Close at C12 if available. If C12
+is blocked, take C11 and apply the same rule to the next column.
+
 ## Immediate capture
 
 For `last-liberty` the attacker plays the only point in `L(T)`. The verifier

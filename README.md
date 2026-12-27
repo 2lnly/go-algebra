@@ -1,6 +1,6 @@
 # Go Algebra Lab
 
-Version 0.17.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.18.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 A mathematical Go life/death rule engine with **no move-sequence search,
 neural networks, training data, or learned evaluations**.
@@ -12,6 +12,14 @@ unsupported positions return `UNRESOLVED`. It also retains static life analysis
 and a symmetry explorer.
 
 ### Beyond seven points
+
+Try **Four bays** for a single 115-point region. Black B11 starts a
+[strip](RULES.md#making-eyes-along-strips). Try C12 to close an eye.
+If blocked, extend at C11 and repeat one column farther along. When the
+first eye is secure, start a second on an untouched reserve strip.
+Choose a strip in the editor to see the [closing and extension
+points](docs/four-bays.png). **Second eye** shows the same rule with
+an existing eye.
 
 Try **Inner wall**. White F6 makes two eyes at E6 and G6 inside Black's
 enclosure. The attacking chain can now fill all 28 of Black's liberties
@@ -111,7 +119,7 @@ python3 audit_small.py
 
 GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
 and 3.13 for pushes and pull requests. The project uses only Python's standard
-library. The 80 authored regression cases cover 640 checks under all eight
+library. The 82 authored regression cases cover 656 checks under all eight
 symmetries. They measure performance on these specific positions, including
 expected refusals. They cannot estimate accuracy on arbitrary tsumego.
 
@@ -177,6 +185,7 @@ rejects zero-liberty chains but does not reconstruct a legal move history.
 | Two protected pockets | A vertex belonging to at least two pairs of separating points | Each pair cuts off two vital regions. Other parts of the chamber can stay exposed. |
 | Three gates | Overlapping sets of three separating points | At least two responses remain before opposition and each has at least three possible finishes. |
 | Four gates | An adjacent pair linked to the target by an anchor | Enough neighbors, anchors and finishes survive interference to secure two vital regions. |
+| Edge strips | The first point in a row backing a line of liberties | Each block of the next closing point leaves the extension free. A second eye is protected or has three reserve strips. |
 | Star nakade | The center of an eyespace graph `K1,k`, with 2–4 leaves | The chamber is sealed, its leaves are target liberties, and the wall is secure. |
 | Small-eye capture | Points in a sealed one- or two-point chamber | The decreasing-size capture theorem applies. |
 | Square-four capture | Corners of a sealed four-cycle | The square-four theorem applies with a safe outside wall. |
@@ -280,6 +289,7 @@ must differ from the input and from one another.
 | `PROVEN_MIAI_MOVE` | Life can be forced with one further friendly play. Respond at a free point in the move's `eyespace` list. |
 | `PROVEN_THREE_GATE_MOVE` | Two further friendly plays guarantee life. Choose an empty key from `finishes` on the next turn. Take an empty point from that key's list on the following turn. |
 | `PROVEN_FOUR_GATE_MOVE` | Three further friendly plays guarantee life. In `anchors`, take a free neighbor, then a free anchor under that neighbor, then a free finish in that row. |
+| `PROVEN_STRIP_MOVE` | Follow the ordered rows in `strips` to make one or two eyes. The number of required plays depends on which closing points get blocked. |
 | `PROVEN_KILL_MOVE` | The move captures the target or a structural rule proves that capture can be forced. |
 | `TARGET_ALREADY_ALIVE` | A current structural certificate proves pass-life. |
 | `FORCED_CAPTURE` | Even playing first, the target owner cannot prevent capture. The `capture_certificate` records the area, rule and supporting wall. |

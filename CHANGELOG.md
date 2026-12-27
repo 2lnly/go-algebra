@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.18.0
+
+- Prove life along a straight strip of any length. Require either a
+  separate vital region or three mutually disjoint reserve strips.
+- Add 35-point and 115-point examples and an interactive strip diagram.
+  Keep the rows in order across symmetry transforms and exports.
+- Give the strategy a distinct result and reject overlapping, reordered
+  or missing rows in submitted proofs.
+
 ## 0.17.0
 
 - Combine the pairing and small-eye theorems. Use the grid's two

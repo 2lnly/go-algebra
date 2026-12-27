@@ -13,10 +13,18 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
-VERSION = "0.17.0"
+from go_strip import Plan as StripPlan
+
+VERSION = "0.18.0"
 MIAI_RULES = frozenset({"miai-connect", "miai-split", "miai-separator"})
 PAIR_RULES = frozenset({"pair-wall", "pair-pocket", "pair-race"})
 PAIRED_RULES = frozenset({"paired-wall", "paired-pocket", "paired-race"})
+STRATEGY_STATUS = {
+    **{name: "PROVEN_MIAI_MOVE" for name in MIAI_RULES},
+    "three-gates": "PROVEN_THREE_GATE_MOVE",
+    "four-gates": "PROVEN_FOUR_GATE_MOVE",
+    "strip-life": "PROVEN_STRIP_MOVE",
+}
 
 
 COLUMNS = "ABCDEFGHJKLMNOPQRSTUVWXYZ"
@@ -396,6 +404,7 @@ class MoveProof:
     pairs: Assignments = ()
     finishes: Assignments = ()
     anchors: AnchorPlans = ()
+    strips: StripPlan = ()
 
 
 @dataclass(frozen=True)
@@ -443,6 +452,8 @@ def transform_move_proof(proof: MoveProof, size: int, symmetry: int) -> MoveProo
         finishes=transform_assignments(proof.finishes, mapping),
         anchors=tuple(sorted((mapping[y], transform_assignments(rows, mapping))
                              for y, rows in proof.anchors)),
+        strips=tuple((tuple(mapping[p] for p in edge), tuple(mapping[p] for p in backing))
+                     for edge, backing in proof.strips),
     )
 
 
@@ -651,7 +662,14 @@ def verify_move_proof(diagram: Diagram, proof: MoveProof) -> bool:
             return False
         if proof.anchors and proof.rule != "four-gates":
             return False
+        if proof.strips and proof.rule != "strip-life":
+            return False
         after = play_once(diagram, proof.move)
+        if proof.rule == "strip-life":
+            from go_strip import verify_strip
+
+            return (proof.goal == "live" and proof.life is None and proof.support is None
+                    and not proof.eyespace and verify_strip(diagram, proof.move, proof.strips))
         if proof.rule == "four-gates":
             from go_four_cut import verify_four_cut
 
@@ -958,6 +976,14 @@ def find_moves(diagram: Diagram) -> Recommendation:
                 for p, mates in sorted(four_cuts(diagram).items())
             ]
             result = try_fallback(diagram, result, quads)
+        if not result.moves:
+            from go_strip import strip_plans
+
+            strips = [
+                MoveProof("strip-life", p, goal, strips=plan)
+                for p, plan in sorted(strip_plans(diagram).items())
+            ]
+            result = try_fallback(diagram, result, strips)
     return result
 
 
@@ -992,7 +1018,7 @@ def check_candidates(diagram: Diagram, goal: str, candidates: list[MoveProof]) -
 
                 area, certificate = anchor_certificate(diagram, after)
                 candidate = replace(candidate, eyespace=area, life=certificate)
-            elif goal == "live" and candidate.rule not in {"miai-separator", "three-gates", "four-gates"}:
+            elif goal == "live" and candidate.rule not in STRATEGY_STATUS:
                 life, _ = certify_life(after, target.color)
                 candidate = MoveProof(
                     candidate.rule, candidate.move, candidate.goal,
@@ -1010,12 +1036,8 @@ def check_candidates(diagram: Diagram, goal: str, candidates: list[MoveProof]) -
         except ValueError as error:
             rejected.append(f"{board.coord(candidate.move)}: {error}")
     status = f"PROVEN_{goal.upper()}_MOVE" if accepted else "UNRESOLVED"
-    if accepted and accepted[0].rule in MIAI_RULES:
-        status = "PROVEN_MIAI_MOVE"
-    if accepted and accepted[0].rule == "three-gates":
-        status = "PROVEN_THREE_GATE_MOVE"
-    if accepted and accepted[0].rule == "four-gates":
-        status = "PROVEN_FOUR_GATE_MOVE"
+    if accepted:
+        status = STRATEGY_STATUS.get(accepted[0].rule, status)
     notes = []
     if not accepted:
         notes.append("No implemented structural rule produced a verified winning move.")
@@ -1029,6 +1051,7 @@ def check_candidates(diagram: Diagram, goal: str, candidates: list[MoveProof]) -
 
 
 RULE_REASONS = {
+    "strip-life": "Start on the backing row. At each next column, close the eye at the edge if free. If blocked, extend on the backing row. Reaching its last point closes the eye automatically.",
     "pair-pocket": "If the defender plays in an untouched pair, take the other end. Otherwise take a point in any fresh pair. Sweep from the living wall.",
     "pair-race": "If the defender plays in an untouched pair, take the other end. Otherwise secure any fresh pair. Advance the wall before its outside liberties run out.",
     "four-gates": "Three more friendly plays secure life. Take an empty neighbor, connect the pair to the target at a listed anchor, then take a free finish from that row.",
@@ -1068,6 +1091,13 @@ def sweep_margin(diagram: Diagram, area: frozenset[int]) -> str:
 
 def explain_move(diagram: Diagram, proof: MoveProof) -> str:
     explanation = RULE_REASONS[proof.rule]
+    if proof.rule == "strip-life":
+        edge, backing = proof.strips[0]
+        explanation += (f" First try {diagram.board.coord(edge[1])}. "
+                        f"If blocked, take {diagram.board.coord(backing[1])}.")
+        if len(proof.strips) == 1:
+            return explanation + " The target already has a separate vital region."
+        return explanation + " Repeat on any untouched reserve strip. At most two of the three can be disturbed."
     if proof.rule in {"pair-pocket", "pair-race"}:
         from go_routes import remainder
 
@@ -1173,6 +1203,10 @@ def move_report(diagram: Diagram, recommendation: Recommendation | None = None) 
                    if proof.finishes else {}),
                 **({"anchors": {board.coord(y): {board.coord(a): coordinates(zs) for a, zs in rows}
                                 for y, rows in proof.anchors}} if proof.anchors else {}),
+                **({"strips": [
+                    {"edge": [board.coord(p) for p in edge], "backing": [board.coord(p) for p in backing]}
+                    for edge, backing in proof.strips
+                ]} if proof.strips else {}),
             }
             for proof in recommendation.moves
         ],
@@ -1201,6 +1235,9 @@ def print_moves(diagram: Diagram, report: dict | None = None) -> None:
         for neighbor, anchors in proof.get("anchors", {}).items():
             for anchor, finishes in anchors.items():
                 print(f"    After {neighbor}, connect at {anchor}, then finish at {' or '.join(finishes)}.")
+        for i, strip in enumerate(proof.get("strips", ())):
+            label = "First strip" if i == 0 else f"Reserve {i}"
+            print(f"    {label} · edge {' '.join(strip['edge'])} · backing {' '.join(strip['backing'])}")
         if proof["rule"] in MIAI_RULES:
             print("    Response points · " + ", ".join(proof["eyespace"]))
     for reason in report["rejected_candidates"]:

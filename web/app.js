@@ -9,6 +9,7 @@ const rules = {
   "miai-separator": "Seal two smaller pockets",
   "three-gates": "Three gates protect two eyes",
   "four-gates": "Connect the pair and make two eyes",
+  "strip-life": "Force an eye along the edge",
   "split-eyespace": "Split the eyespace",
   "connect-to-life": "Connect to a living chain",
   "extend-eye": "Extend the eye",
@@ -36,6 +37,7 @@ let pocket = null;
 let pairPoint = null;
 let gate = null;
 let neighbor = null;
+let stripIndex = 0, stripStep = 1;
 const undo = [];
 
 async function request(path, data) {
@@ -83,6 +85,7 @@ function draw() {
   const rows = view?.rows || puzzle.rows;
   const n = rows.length;
   const pocketMap = view?.pockets;
+  const strip = view && report.moves[choice].strips?.[stripIndex];
   const anchors = view && report.moves[choice].anchors;
   if (!anchors?.[neighbor]) neighbor = null;
   const finishMap = view && (neighbor ? anchors[neighbor] : report.moves[choice].finishes);
@@ -129,6 +132,10 @@ function draw() {
     else if (view?.captured.includes(name)) mark = "removed";
     else if (name === puzzle.target) mark = "target";
     else if (name === move) mark = preview ? "played" : "move";
+    else if (strip && name === strip.edge[stripStep]) mark = "potential";
+    else if (strip && name === strip.backing[stripStep]) mark = "selected-response";
+    else if (strip?.edge.includes(name)) mark = "edge";
+    else if (strip?.backing.includes(name)) mark = "backing";
     else if (eyes.has(name)) mark = "eye";
     else if (sweep.has(name)) mark = "enclosure";
     else if (!preview && name === puzzle.ko) mark = "ko";
@@ -166,6 +173,7 @@ function draw() {
   if (pocket) changes.push("Green rings show the pockets sealed by " + pocket + ". The response is still empty.");
   else if (eyes.size) changes.push("Green dots show vital regions.");
   if (sweep.size) changes.push("Rings mark the area to close.");
+  if (strip) changes.push("The green ring closes the eye. If blocked, extend at the blue square.");
   if (pairPoint) changes.push("Blue squares show two routes to the ring at " + pairPoint + ".");
   if (neighbor) changes.push("The blue ring marks neighbor " + neighbor + ".");
   if (gate) changes.push("The blue square marks " + gate + ". Diamonds show its finishing points.");
@@ -184,6 +192,7 @@ function render(message = "") {
   const miai = report?.status === "PROVEN_MIAI_MOVE";
   const triple = report?.status === "PROVEN_THREE_GATE_MOVE";
   const four = report?.status === "PROVEN_FOUR_GATE_MOVE";
+  const strips = move?.strips;
   const verified = Boolean(move || alive || lost);
   const turn = color[puzzle.turn];
   const verb = report?.goal === "live" ? "live" : "kill";
@@ -192,7 +201,8 @@ function render(message = "") {
       " chain at " + puzzle.target + " · " + count + (count === 1 ? " stone" : " stones") : "";
   const hasTarget = Boolean(puzzle.target);
   $("status").classList.toggle("pending", !verified);
-  setText("status", four ? turn + " to live · Three replies needed" :
+  setText("status", strips ? turn + " to live · Follow the strip" :
+    four ? turn + " to live · Three replies needed" :
     triple ? turn + " to live · Two replies needed" : lost ? "Forced capture" : miai ? turn + " to live · Reply needed" : move ? turn + " to " + verb : alive ? "Life certified" :
     report ? "Unresolved" : message ? "Check position" : "Board setup");
   setText("headline", move ? "Play " + move.move : alive ? "Already alive" : lost ? "No saving move" :
@@ -207,6 +217,8 @@ function render(message = "") {
       pairPoint = null;
       gate = null;
       neighbor = null;
+      stripIndex = 0;
+      stripStep = 1;
       choice = i;
       render();
       $("choices").children[i].focus({preventScroll:true});
@@ -217,6 +229,8 @@ function render(message = "") {
   $("preview").textContent = preview ? "Show original position" : "Preview " + move?.move + " on board";
   $("reason").hidden = !report;
   $("pocket-map").hidden = !view?.pockets;
+  $("strip-map").hidden = !strips;
+  if (strips) renderStrip(strips);
   $("gate-map").hidden = !move?.finishes && !four;
   setText("gate-title", four ? "Neighbor, anchor and finish" : "Response and finish");
   setText("gate-instructions", four
@@ -290,6 +304,7 @@ function render(message = "") {
   if (miai) evidence.push("Miai · " + move.eyespace.join(" or "));
   if (triple) evidence.push("Each row leaves at least three ways to finish.");
   if (four) evidence.push("At least two neighbors, three anchors per neighbor and four finishes per anchor.");
+  if (strips) evidence.push(strips.length === 1 ? "One eye is already secure." : "One starting strip and three disjoint reserves.");
   if (view?.eyes.length) evidence.push("Vital regions · " + view.eyes.map(group => group.join(", ")).join(" / "));
   if (view?.captured.length) evidence.push("Captured · " + view.captured.join(", "));
   if (!evidence.length && move?.eyespace.length) evidence.push(move.eyespace.length > 10 ?
@@ -334,6 +349,43 @@ function render(message = "") {
   setText("notes", [...report.notes, ...report.rejected_candidates].join(" ") || "Full-board edges and no suicide. This result applies only to the marked chain.");
 }
 
+function renderStrip(strips) {
+  const strip = strips[stripIndex];
+  const options = $("strip-options");
+  options.hidden = strips.length === 1;
+  options.replaceChildren();
+  strips.forEach(({ backing }, i) => {
+    const b = node("button", (i === 0 ? "Start " : "") + backing[0]);
+    b.dataset.strip = i;
+    press(b, stripIndex === i);
+    b.onclick = () => {
+      preview = true;
+      stripIndex = i;
+      stripStep = 1;
+      render();
+      options.children[i].focus({preventScroll:true});
+    };
+    options.append(b);
+  });
+  setText("strip-guide", "From " + strip.backing[0] + ", read left to right. Close at the green point if free. If blocked, take the blue point and continue.");
+  const steps = $("strip-steps");
+  steps.replaceChildren();
+  for (let i = 1; i < strip.edge.length; ++i) {
+    const b = node("button");
+    b.dataset.stripStep = i;
+    b.setAttribute("aria-label", "Close at " + strip.edge[i] + " or extend at " + strip.backing[i]);
+    b.append(node("strong", strip.edge[i]), node("span", strip.backing[i]));
+    press(b, preview && stripStep === i);
+    b.onclick = () => {
+      preview = true;
+      stripStep = i;
+      render();
+      steps.children[i-1].focus({preventScroll:true});
+    };
+    steps.append(b);
+  }
+}
+
 async function change(next, mode = tool) {
   if (puzzle) {
     undo.push(puzzle);
@@ -343,6 +395,8 @@ async function change(next, mode = tool) {
   tool = mode;
   const current = ++revision;
   choice = 0;
+  stripIndex = 0;
+  stripStep = 1;
   preview = false;
   pairPoint = null;
   report = null;

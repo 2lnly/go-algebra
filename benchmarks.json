@@ -1,6 +1,8 @@
 {
   "description": "Authored structural regressions, not a representative tsumego strength benchmark.",
   "cases": [
+    {"id":"four-bays","file":"examples/four_bays.txt","target":"A13","turn":"X","status":"PROVEN_STRIP_MOVE","moves":["B11","F11","H11","M11","B3","F3","H3","M3"]},
+    {"id":"second-eye","file":"examples/second_eye.txt","target":"A9","turn":"X","status":"PROVEN_STRIP_MOVE","moves":["C8","G8","B7","H7","B5","H5","C4","G4"]},
     {"id":"long-bridge","file":"examples/long_bridge.txt","target":"A15","turn":"X","status":"PROVEN_THREE_GATE_MOVE","moves":["E12","L12"]},
     {"id":"square-sixteen","file":"examples/square_sixteen.txt","target":"A6","turn":"X","status":"PROVEN_FOUR_GATE_MOVE","moves":["C4","D4","C3","D3"]},
     {"id":"rectangle-fifteen","file":"examples/rectangle_fifteen.txt","target":"A7","turn":"X","status":"PROVEN_FOUR_GATE_MOVE","moves":["C4"]},

@@ -14,7 +14,8 @@ from pathlib import Path
 
 from go_algebra import (
     VERSION, AnchorPlans, Assignments, Board, Certificate, Diagram, MoveProof, MIAI_RULES, RULE_REASONS,
-    PAIR_RULES, PAIRED_RULES, capture_rule, play_once, verify_certificate, verify_move_proof,
+    PAIR_RULES, PAIRED_RULES, STRATEGY_STATUS, StripPlan,
+    capture_rule, play_once, verify_certificate, verify_move_proof,
 )
 
 SCHEMA = "go-algebra-proof-v1"
@@ -107,6 +108,24 @@ def anchors_from_json(board: Board, value: object) -> AnchorPlans:
         raise ValueError("Expected two to four neighbors with their anchor options.")
     return tuple(sorted((point_from_json(board, y), assignments_from_json(board, rows))
                         for y, rows in value.items()))
+
+
+def strips_from_json(board: Board, value: object) -> StripPlan:
+    """The order of the rows and of points along each row matters."""
+    if not isinstance(value, list) or len(value) not in (1, 4):
+        raise ValueError("Expected one starting strip and either zero or three reserves.")
+
+    def row(points: object) -> tuple[int, ...]:
+        if not isinstance(points, list) or not 2 <= len(points) <= board.size:
+            raise ValueError("Expected an ordered strip row.")
+        return tuple(point_from_json(board, p) for p in points)
+
+    result = []
+    for strip in value:
+        if not isinstance(strip, dict) or set(strip) != {"edge", "backing"}:
+            raise ValueError("A strip needs an edge and a backing row.")
+        result.append((row(strip["edge"]), row(strip["backing"])))
+    return tuple(result)
 
 
 def position_from_json(value: object) -> Diagram:
@@ -233,28 +252,24 @@ def verify_bundle(bundle: object, expected: Diagram | None = None) -> dict:
         if diagram.target not in certificate.chains or not verify_certificate(board, certificate):
             raise ValueError("The current life certificate failed verification.")
         return {"valid": True, "claims_verified": 1, "message": "Verified the target's current life certificate."}
-    miai = status == "PROVEN_MIAI_MOVE" and goal == "live"
-    triple = status == "PROVEN_THREE_GATE_MOVE" and goal == "live"
-    four = status == "PROVEN_FOUR_GATE_MOVE" and goal == "live"
-    if (not (miai or triple or four) and status != f"PROVEN_{goal.upper()}_MOVE") or not moves:
+    if not moves:
         raise ValueError("Winning status requires at least one matching move proof.")
     seen = set()
     for value in moves:
         if not isinstance(value, dict) or not isinstance(value.get("rule"), str) or value["rule"] not in RULE_REASONS:
             raise ValueError("Unknown move rule.")
-        if miai != (value["rule"] in MIAI_RULES):
-            raise ValueError("Miai requires a distinct status and a matching response proof.")
-        if triple != (value["rule"] == "three-gates"):
-            raise ValueError("Three gates requires its own status and matching proof.")
-        if four != (value["rule"] == "four-gates"):
-            raise ValueError("Four gates requires its own status and matching proof.")
+        rule = value["rule"]
+        if status != STRATEGY_STATUS.get(rule, f"PROVEN_{goal.upper()}_MOVE"):
+            raise ValueError("The result status does not match the rule's guarantee.")
         allowed = {"move", "rule", "reason", "eyespace", "life_certificate_after_move", "support_certificate_before_move"}
         if value["rule"] in PAIR_RULES:
             allowed.add("pairs")
-        if triple:
+        if rule == "three-gates":
             allowed.add("finishes")
-        if four:
+        if rule == "four-gates":
             allowed.add("anchors")
+        if rule == "strip-life":
+            allowed.add("strips")
         if set(value) - allowed:
             raise ValueError("Unknown field in move proof.")
         point = point_from_json(board, value.get("move"))
@@ -266,8 +281,9 @@ def verify_bundle(bundle: object, expected: Diagram | None = None) -> dict:
             certificate_from_json(board, value.get("life_certificate_after_move")),
             certificate_from_json(board, value.get("support_certificate_before_move")),
             pairs=assignments_from_json(board, value.get("pairs")) if value["rule"] in PAIR_RULES else (),
-            finishes=assignments_from_json(board, value.get("finishes")) if triple else (),
-            anchors=anchors_from_json(board, value.get("anchors")) if four else ())
+            finishes=assignments_from_json(board, value.get("finishes")) if rule == "three-gates" else (),
+            anchors=anchors_from_json(board, value.get("anchors")) if rule == "four-gates" else (),
+            strips=strips_from_json(board, value.get("strips")) if rule == "strip-life" else ())
         _validate_witness_fields(diagram, proof)
         if not verify_move_proof(diagram, proof):
             raise ValueError(f"Move {board.coord(point)} failed certificate verification.")
@@ -596,5 +612,8 @@ def export_sgf(diagram: Diagram, report: dict) -> str:
         for y, anchors in move.get("anchors", {}).items():
             for a, options in anchors.items():
                 comment += f" After {y}, connect at {a}, then finish at {' or '.join(options)}."
+        for i, strip in enumerate(move.get("strips", [])):
+            name = f"Reserve {i}" if i else "First strip"
+            comment += f" {name} · edge {' '.join(strip['edge'])} · backing {' '.join(strip['backing'])}."
         variants.append(f"(;{color}[{point}]{marks}C[{escape(comment)}])")
     return "(;" + properties + "".join(variants) + ")\n"

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.25.0
+
+- Extend the three-wide rectangle rule to chambers ending at the
+  physical board edge. The final pair of liberties now participates in
+  the defense. Check both long walls, the starting cap and orientation.
+- Add 12-, 21- and 36-point side examples and show which closing
+  and extension points remain available on the last row.
+
 ## 0.24.0
 
 - Count which first attacks can spoil a separator proof. An empty

@@ -7,7 +7,7 @@ from unittest.mock import patch
 from go_algebra import Board, Diagram, move_report, permutation, play_once
 from go_formats import export_sgf, verify_bundle
 from go_web import preview
-from go_rectangle import rectangle_plans, required_points, rows, verify_rectangle
+from go_rectangle import ends_at_edge, rectangle_plans, required_points, rows, verify_rectangle
 
 
 def chamber(height=7, width=5, color="X"):
@@ -22,7 +22,29 @@ def frame_for(board, h, d):
     return board.size + 1, h * board.size + 1, board.size + d
 
 
+def edge_chamber(height, color="X"):
+    size = max(5, height + 1)
+    wall = color * size
+    inside = color + "..." + color * (size - 4)
+    board = Board.parse("\n".join([wall] * (size - height) + [inside] * height))
+    return Diagram(board, board.component(0), color)
+
+
 class RectanglePlans(unittest.TestCase):
+    def test_recognize_and_explain_a_real_board_edge(self):
+        d = edge_chamber(7)
+        report = move_report(d)
+        self.assertTrue(verify_bundle(report, d)["valid"])
+        proof, = report["moves"]
+        self.assertEqual(proof["frame"], ["B7", "B1", "D7"])
+        self.assertEqual(proof["move"], "C7")
+        self.assertIn("board edge", proof["reason"])
+        self.assertTrue(preview(d, proof)["board_edge"])
+        reversed_frame = ["B1", "B7", "D1"]
+        proof.update(frame=reversed_frame, move="C1")
+        with self.assertRaises(ValueError):
+            verify_bundle(report, d)
+
     def test_editor_only_marks_required_points(self):
         d = chamber(9, 9)
         cells = list(d.board.cells)
@@ -224,6 +246,64 @@ class OccupiedCore(unittest.TestCase):
         self.assertFalse(rectangle_plans(replace(mixed, forbidden=frozenset({"".join(past)}))))
 
 
+class ThreeWideEdge(unittest.TestCase):
+    def test_every_height_and_orientation_with_only_one_opening(self):
+        with patch("go_algebra.play_once", side_effect=AssertionError("Unexpected move")):
+            for height in range(2, 25):
+                for color in "XO":
+                    base = edge_chamber(height, color)
+                    board = base.board
+                    frame = tuple(board.point(p) for p in (f"B{height}", "B1", f"D{height}"))
+                    opening = board.point(f"C{height}")
+                    self.assertEqual(rectangle_plans(base), {opening: frame})
+                    for symmetry in range(8):
+                        diagram = base.transformed(symmetry)
+                        mapping = permutation(board.size, symmetry)
+                        witness = tuple(mapping[p] for p in frame)
+                        move = mapping[opening]
+                        self.assertEqual(set(rectangle_plans(diagram)), {move})
+                        grid = rows(diagram.board, witness)
+                        self.assertTrue(ends_at_edge(diagram.board, grid))
+                        self.assertEqual((len(grid), len(grid[0])), (height, 3))
+                        self.assertTrue(verify_rectangle(diagram, move, witness))
+                        reverse = grid[-1][0], grid[0][0], grid[-1][-1]
+                        self.assertFalse(ends_at_edge(diagram.board, rows(diagram.board, reverse)))
+                        self.assertFalse(verify_rectangle(diagram, grid[-1][1], reverse))
+
+    def test_edge_report_and_history_through_the_last_middle_point(self):
+        diagram = edge_chamber(7)
+        board = diagram.board
+        move = board.point("C7")
+        with patch("go_algebra.play_once", wraps=play_once) as play:
+            report = move_report(diagram)
+            self.assertEqual(report["status"], "PROVEN_RECTANGLE_MOVE")
+            self.assertEqual([m["move"] for m in report["moves"]], ["C7"])
+            self.assertEqual(report["moves"][0]["frame"], ["B7", "B1", "D7"])
+            self.assertEqual(verify_bundle(report, diagram)["claims_verified"], 1)
+            self.assertTrue(all(call.args[0] == diagram for call in play.call_args_list))
+        frame = rectangle_plans(diagram)[move]
+        self.assertFalse(rectangle_plans(replace(diagram, ko=move)))
+        for color in "XO":
+            past = list(board.cells)
+            past[board.point("C1")] = color
+            d = replace(diagram, forbidden=frozenset({"".join(past)}))
+            self.assertEqual(verify_rectangle(d, move, frame), color == "O")
+            self.assertEqual(bool(rectangle_plans(d)), color == "O")
+
+    def test_both_long_sides_and_the_starting_cap_must_be_real_target_stones(self):
+        for lines in (
+            ["XXXXX"] + ["...XX"] * 4,         # second board edge on the left
+            ["XXXXX"] + ["X...."] * 4,         # too wide and missing a wall
+            ["XXXXXXXX"] + ["X....XXX"] * 7,   # width four with only three walls
+            ["XXXXXXXX"] + ["X...XXXX"] * 3 + ["X.O.XXXX"] + ["X...XXXX"] * 3,
+        ):
+            board = Board.parse("\n".join(lines))
+            self.assertFalse(rectangle_plans(Diagram(board, board.component(0))))
+        fully_enclosed = chamber(7, 3)
+        for frame in rectangle_plans(fully_enclosed).values():
+            self.assertFalse(ends_at_edge(fully_enclosed.board, rows(fully_enclosed.board, frame)))
+
+
 class RectangleGeometry(unittest.TestCase):
     def assert_pocket(self, board, wall, pocket):
         self.assertTrue(pocket.isdisjoint(wall))
@@ -322,6 +402,31 @@ class RectangleGeometry(unittest.TestCase):
                     secured = wall | {pair[side] for pair in pairs}
                     rest = {p for row in g for p in row} - secured
                     self.assertLessEqual(rest, board.boundary(secured))
+
+    def test_width_three_at_the_edge_includes_the_bottom_pair(self):
+        for h in range(2, 25):
+            diagram = edge_chamber(h)
+            board = diagram.board
+            grid = rows(board, next(iter(rectangle_plans(diagram).values())))
+            for length in range(1, h + 1):
+                wall = diagram.target | {row[1] for row in grid[:length]}
+                if length < h:
+                    wall |= {grid[length][0]}
+                self.assert_pocket(board, wall, {row[0] for row in grid[:length]})
+                if length == h:
+                    self.assert_pocket(board, wall, {row[2] for row in grid})
+                    continue
+                self.assert_pocket(board, wall | {grid[length][2]},
+                                   {row[2] for row in grid[:length]})
+                residual = {p for row in grid for p in row} - wall - {r[0] for r in grid[:length]}
+                pairs = [(row[0], row[2]) for row in grid[length+1:]]
+                ports = {p for pair in pairs for p in pair}
+                self.assertEqual(len(ports), 2 * (h - length - 1))
+                self.assertLessEqual(ports, board.boundary(wall))
+                self.assertEqual(residual - board.boundary(wall), {r[1] for r in grid[length+1:]})
+                self.assertEqual(len(residual) - 2 - 2 * len(pairs), h - 1)
+                for left, right in pairs:
+                    self.assertIn(left + 1, board.boundary({left}) & board.boundary({right}))
 
 
 if __name__ == "__main__":

@@ -1,5 +1,8 @@
 # Two eyes along the boundary of a rectangle
 
+For a three-wide chamber ending at the board edge, see the
+[separate edge argument](#a-three-wide-chamber-at-the-board-edge).
+
 In **Open seventeen**, Black C18 starts a strip along the left wall.
 Close at B17 if possible. If blocked, extend at C17. Repeat down the
 side. The length of the first eye determines the next argument.
@@ -217,5 +220,27 @@ If the last reply occupies it, u and v are still free. The first eye
 cannot be filled while another liberty of T remains. Both pockets
 are now vital regions.
 
-This is a sufficient dimension bound. It makes no claim for smaller
-rectangles or for a missing side of the enclosing wall.
+### A three-wide chamber at the board edge
+
+Let an empty chamber of width three have h ≥ 2 rows. The upper end
+and both long sides are physical stones of T. The lower end lies on
+the board edge. Require the whole area clear of prior friendly stones
+and the opening at (1,2) legal. The orientation can be rotated or
+reflected. Check the far end by its actual grid coordinates, and
+require exactly 2h+3 exterior neighbors, all belonging to T.
+
+Use the first strip down column 1. The board edge closes its far end.
+If all h backing stones are placed, columns 1 and 3 are separate
+vital regions. If t = h−1, every remaining vacancy in the chamber
+touches T, including (h,2) via (h−1,2). At most two opposing placements
+can interfere with these h+1 remaining points.
+
+For t ≤ h−2, use the same opposite cap at (t+1,3) as in the
+three-column proof. If it is blocked, pair the side liberties in
+rows t+2 through **h**, including the final row. Its center could be
+missing contact with T because there are no friendly stones below it.
+The number of unoccupied residual points is at least
+`3h−2t−1 − 2 − 2(h−t−1) = h−1`. At most h−t−1 of these can initially
+lack target contact. At least t outside liberties remain, protecting
+the first eye. Once one point in each pair is secured, every vacancy
+in the residual space touches T and there is a second vital region.

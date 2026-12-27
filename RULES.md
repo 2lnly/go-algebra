@@ -310,6 +310,11 @@ friendly stone in the supplied history. The center may include enemy
 or friendly stones when all required points lie along the perimeter.
 For smaller rectangles other rules can already prove life or capture.
 
+A [three-wide chamber ending at the board edge](RECTANGLES.md#a-three-wide-chamber-at-the-board-edge)
+also qualifies when the other three sides belong to T. The opening
+starts at the middle of the end opposite the board edge. Include the
+last row in the pairing argument because it has no backing wall.
+
 The `rectangle-life` certificate is the ordered triple of corners
 `[origin, end, across]`. Orient the chamber with the origin at top
 left, the end at bottom left and the across point at top right.

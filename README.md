@@ -1,17 +1,63 @@
 # Go Algebra Lab
 
-Version 0.24.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.25.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
-A mathematical Go life/death rule engine with **no move-sequence search,
-neural networks, training data, or learned evaluations**.
+Find a move to live or kill in Go using geometry, graph theory and
+symmetry. The solver checks each proposed opening on its own.
+**No move-sequence search, training data or neural networks.**
 It runs on Python 3.10+ with the standard library.
 
-It can now **recommend living and killing moves** for supported positions,
-with certificates and explicit rule assumptions. It remains a partial solver:
-unsupported positions return `UNRESOLVED`. It also retains static life analysis
-and a symmetry explorer.
+The solver gives a checkable mathematical reason for a recommendation.
+Some strategies need further friendly moves. It can also prove that a
+side has no winning move, or report `UNRESOLVED` when no rule applies.
 
-### Beyond seven points
+## Run it
+
+```bash
+git clone https://github.com/2lnly/go-algebra.git
+cd go-algebra
+python3 go_algebra.py serve
+```
+
+Open [the local editor](http://127.0.0.1:8765/). Use `serve --port 0`
+for a free port, then open the URL printed by the command. Press Ctrl+C
+in the terminal to stop. The editor runs on this computer, uses no external
+scripts and keeps edits in memory until the page closes or reloads.
+
+![White plays F6 and makes two eyes inside a 28-liberty enclosure](docs/inner-wall.png)
+
+1. Choose an example or import a text board or SGF setup. To draw your own,
+   choose **New board** and place stones using the black and white tools.
+2. Choose **Target** and click a stone. Switch the player to try saving
+   or attacking the same chain. A triangle marks the target.
+3. Preview a move to see captures or protected regions. Try rotating or
+   reflecting the board. The target and any ko mark move with it.
+4. Download a proof or save an SGF puzzle with the recommendations as
+   variations. Ko restrictions require JSON. Use the CLI for game history.
+
+Try **Symmetric square** and open **Proof details**. All eight symmetries
+preserve the marked chain, even though the triangle may change corners.
+Mark B3 as a forbidden ko point and just two symmetries remain. Use
+**Swap colors and turn** to see the same puzzle from the other side.
+
+## Beyond seven points
+
+| Try this puzzle | What to look for |
+| --- | --- |
+| [Side seven](examples/side_7.txt) | Black C7 starts a strip of life in a 21-point space ending at the board edge. |
+| [Private eye](examples/private_eye.txt) | White C5 secures capture without taking any of Black's five liberties. |
+| [Four bays](examples/four_bays.txt) | B11 starts a defense in a single 115-point region. |
+| [Open seventeen](examples/open_seventeen.txt) | C18 starts a defense in a 17×17 chamber. Explore both cases with the slider. |
+| [Solid center](examples/solid_center.txt) | The boundary alone can prove life even with 25 enemy stones in the center. |
+| [Square sixteen](examples/square_sixteen.txt) | Choose White and compare the defensive plans after an attack at C4. |
+
+<details>
+<summary>Walk through the larger puzzles</summary>
+
+**Side seven** has three columns and seven rows. Black C7 starts the
+first strip. Close it at B6 if free, or extend at C6 if blocked.
+The [edge proof](RECTANGLES.md#a-three-wide-chamber-at-the-board-edge)
+uses B1 and D1 as a pair because C1 has no stone behind it.
 
 In **Square sixteen**, switch to White and choose C4 under **First
 attack**. The D3 defense is still available. The [blocking sets](RULES.md#blocking-sets)
@@ -32,8 +78,7 @@ moves to make the two eyes.
 For rectangles at least 6×5 in either orientation, **only the outer
 two layers have to be clear**. Try **Solid center** and select
 **Show the required empty points**. See the [marked board](docs/solid-center.png).
-All 25 central points can be
-opposing stones. **Mixed center** includes friendly stones as well.
+All 25 central points can be opposing stones. **Mixed center** includes friendly stones as well.
 In **Blocked ring** just one more enemy stone interrupts the perimeter
 and the solver withholds this proof.
 
@@ -55,7 +100,7 @@ Try **Inner wall**. White F6 makes two eyes at E6 and G6 inside Black's
 enclosure. The attacking chain can now fill all 28 of Black's liberties
 without losing its own eyes. Preview the move to see those liberties as
 rings. The previous seven-point argument still applies to its original
-shapes. This new [wall proof](RULES.md#advancing-a-living-wall) has no
+shapes. The [wall proof](RULES.md#advancing-a-living-wall) has no
 fixed limit on area.
 
 For a large empty chamber choose **Two pockets**. Black C7 protects C8.
@@ -95,34 +140,7 @@ Switch to Black and F8 immediately splits the space into two eyes.
 **Corridor** shows the [counting argument](RULES.md#counting-outside-liberties-during-a-sweep)
 with two separate walls and eight points to close.
 
-## Run it
-
-```bash
-git clone https://github.com/2lnly/go-algebra.git
-cd go-algebra
-python3 go_algebra.py serve
-```
-
-Open [the local editor](http://127.0.0.1:8765/). Use `serve --port 0`
-for a free port, then open the URL printed by the command. Press Ctrl+C
-in the terminal to stop. The editor runs on this computer, uses no external
-scripts and keeps edits in memory until the page closes or reloads.
-
-![White plays F6 and makes two eyes inside a 28-liberty enclosure](docs/inner-wall.png)
-
-1. Choose an example or import a text board or SGF setup. To draw your own,
-   choose **New board** and place stones using the black and white tools.
-2. Choose **Target** and click a stone. Switch the player to try saving
-   or attacking the same chain. A triangle marks the target.
-3. Preview a move to see captures or protected regions. Try rotating or
-   reflecting the board. The target and any ko mark move with it.
-4. Download a proof or save an SGF puzzle with the recommendations as
-   variations. Ko restrictions require JSON. Use the CLI for game history.
-
-Try **Symmetric square** and open **Proof details**. All eight symmetries
-preserve the marked chain, even though the triangle may change corners.
-Mark B3 as a forbidden ko point and just two symmetries remain. Use
-**Swap colors and turn** to see the same puzzle from the other side.
+</details>
 
 ## Command line
 
@@ -152,7 +170,7 @@ python3 audit_rectangles.py
 
 GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
 and 3.13 for pushes and pull requests. The project uses only Python's standard
-library. The 108 authored regression cases cover 864 checks under all eight
+library. The 111 authored regression cases cover 888 checks under all eight
 symmetries. They measure performance on these specific positions, including
 expected refusals. They cannot estimate accuracy on arbitrary tsumego.
 

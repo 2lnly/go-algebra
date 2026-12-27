@@ -284,7 +284,7 @@ function render(message = "") {
   $("rectangle-map").hidden = !rectangle;
   if (rectangle) {
     $("ring-toggle").hidden = view.required.length === rectangle.length * rectangle[0].length;
-    renderRectangle(rectangle);
+    renderRectangle(rectangle, view.board_edge);
   }
   if (strips) renderStrip(strips);
   $("plan-map").hidden = !plan;
@@ -368,7 +368,8 @@ function render(message = "") {
   if (triple) evidence.push("Each row leaves at least three ways to finish.");
   if (four) evidence.push("At least two neighbors, three anchors per neighbor and four finishes per anchor.");
   if (strips) evidence.push(strips.length === 1 ? "One eye is already secure." : "One starting strip and three disjoint reserves.");
-  if (rectangle) evidence.push(rectangle.length + " × " + rectangle[0].length + " chamber · All four sides belong to the target");
+  if (rectangle) evidence.push(rectangle.length + " × " + rectangle[0].length + " chamber · " +
+    (view.board_edge ? "The board edge closes the far end" : "All four sides belong to the target"));
   if (view?.private) evidence.push("Private space · " + view.private.join(", ") + " · " + view.shared.length + " shared points");
   if (view?.eyes.length) evidence.push("Vital regions · " + view.eyes.map(group => group.join(", ")).join(" / "));
   if (view?.captured.length) evidence.push("Captured · " + view.captured.join(", "));
@@ -458,7 +459,7 @@ $("interference").onchange = () => {
   render();
 };
 
-function renderRectangle(grid) {
+function renderRectangle(grid, boardEdge) {
   const h = grid.length, w = grid[0].length;
   $("length").max = h;
   const t = Number($("length").value);
@@ -466,7 +467,11 @@ function renderRectangle(grid) {
   setText("closing-point", t === h ? "The final backing point closes the whole side." :
     "For this length, close at " + grid[t][0] + ". If blocked, extend at " + grid[t][1] + ".");
   let plan;
-  if (t >= 5) {
+  if (boardEdge) {
+    plan = t >= h-1 ? "The other column forms a vital region. Every point that remains touches the target." :
+      "Seal the opposite side at " + grid[t][2] + " if free. If blocked, secure one point from each pair of side liberties down to " +
+      grid[h-1][0] + " and " + grid[h-1][2] + ". Answer a play in a fresh pair by taking its mate.";
+  } else if (t >= 5) {
     plan = "If invading stones remain, capture them at " + grid[0][0] +
       ". At least four empty points remain in a line. Take a free internal point to split it into two eyes.";
   } else if (w === 3) {

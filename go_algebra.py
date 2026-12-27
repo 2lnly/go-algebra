@@ -16,7 +16,7 @@ from pathlib import Path
 from go_strip import Plan as StripPlan
 from go_rectangle import Frame
 
-VERSION = "0.24.0"
+VERSION = "0.25.0"
 MIAI_RULES = frozenset({"miai-connect", "miai-split", "miai-separator"})
 PAIR_RULES = frozenset({"pair-wall", "pair-pocket", "pair-race"})
 PAIRED_RULES = frozenset({"paired-wall", "paired-pocket", "paired-race"})
@@ -1166,11 +1166,15 @@ def private_eye_details(diagram: Diagram, area: frozenset[int], move: int | None
 def explain_move(diagram: Diagram, proof: MoveProof) -> str:
     explanation = RULE_REASONS[proof.rule]
     if proof.rule == "rectangle-life":
-        from go_rectangle import required_points, rows
+        from go_rectangle import ends_at_edge, required_points, rows
 
         grid = rows(diagram.board, proof.frame)
         coord = diagram.board.coord
         count = len(required_points(grid))
+        if ends_at_edge(diagram.board, grid):
+            explanation = ("If you reach the edge, both columns are eyes. Otherwise try to close "
+                           "the opposite column at the same level. If blocked, secure one of each "
+                           "remaining pair of side points down to the board edge.")
         if count < len(grid) * len(grid[0]):
             explanation += f" Only the {count} points in the outer two layers have to start empty."
         return (f"Work from {coord(grid[0][0])} toward {coord(grid[-1][0])}. "

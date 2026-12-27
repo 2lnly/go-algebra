@@ -1,6 +1,9 @@
 {
   "description": "Authored structural regressions, not a representative tsumego strength benchmark.",
   "cases": [
+    {"id":"side-seven","file":"examples/side_7.txt","title":"Side seven","target":"A8","turn":"X","status":"PROVEN_RECTANGLE_MOVE","moves":["C7"]},
+    {"id":"side-four","file":"examples/side_4.txt","title":"Side four","target":"A5","turn":"X","status":"PROVEN_RECTANGLE_MOVE","moves":["C4"]},
+    {"id":"side-twelve","file":"examples/side_12.txt","title":"Side twelve","target":"A13","turn":"X","status":"PROVEN_RECTANGLE_MOVE","moves":["C12"]},
     {"id":"safe-nine","file":"examples/safe_nine.txt","target":"A5","turn":"O","status":"FORCED_LIFE","moves":[]},
     {"id":"square-sixteen-attack","file":"examples/square_sixteen.txt","target":"A6","turn":"O","status":"FORCED_LIFE","moves":[]},
     {"id":"rectangle-twelve-attack","file":"examples/rectangle_twelve.txt","target":"A6","turn":"O","status":"FORCED_LIFE","moves":[]},

@@ -1,4 +1,4 @@
-"""Two forced eyes inside a rectangle surrounded by the target.
+"""Two forced eyes inside a rectangle bounded by the target.
 
 The frame names three chamber corners in proof orientation. Start at
 row 1, column 2 and build a strip down the left side. A long prefix can
@@ -7,6 +7,11 @@ reserve strips, with a connection around an obstructed corner if needed.
 In large rectangles only the outer two layers must be clear. The corner
 connection runs along the second row until it can join the top wall.
 Stones of either color in the center cannot cross a completed eye boundary.
+
+For width three, the far end may instead be the physical board edge.
+Completing the middle column separates the two entire outer columns.
+After a shorter prefix the opposite cap seals a second eye, or private
+pairs of side liberties cover all remaining rows including the last.
 """
 
 from __future__ import annotations
@@ -49,10 +54,23 @@ def rows(board: Board, frame: Frame) -> tuple[tuple[int, ...], ...]:
     )
 
 
-def _sealed(diagram: Diagram, area: frozenset[int], height: int, width: int) -> bool:
-    # An edge of the board cannot substitute for any of the four walls.
-    boundary = diagram.board.boundary(area)
-    return len(boundary) == 2 * (height + width) and boundary <= diagram.target
+def ends_at_edge(board: Board, grid: tuple[tuple[int, ...], ...]) -> bool:
+    """Does the oriented march end at the physical edge of the board?"""
+    from go_algebra import adjacency
+
+    end = grid[-1][0]
+    step = end - grid[-2][0]
+    return end + step not in adjacency(board.size)[end]
+
+
+def _fits(board: Board, frame: Frame, height: int, width: int, boundary_size: int) -> bool:
+    """Only a three-wide chamber can replace the far end with a board edge."""
+    if boundary_size == 2 * (height + width):
+        return _supported(height, width)
+    if width != 3 or height < 2 or boundary_size != 2 * height + width:
+        return False
+    # The boundary count then guarantees the other three sides all exist.
+    return ends_at_edge(board, rows(board, frame))
 
 
 def required_points(grid: tuple[tuple[int, ...], ...]) -> frozenset[int]:
@@ -82,21 +100,23 @@ def rectangle_plans(diagram: Diagram) -> dict[int, Frame]:
     # The two outer layers are connected. Their empty component has the
     # exact bounding box even when stones isolate vacancies in the center.
     for component in board.components("."):
-        if len(component) < 18:
+        if len(component) < 6:
             continue
         top, bottom = min(component) // board.size, max(component) // board.size
         columns = {p % board.size for p in component}
         left, right = min(columns), max(columns)
         height, width = bottom - top + 1, right - left + 1
         # All supported orientations of this box require the same points.
-        if not _supported(max(height, width), min(height, width)):
+        if min(height, width) < 2:
+            continue
+        if 3 not in (height, width) and not _supported(max(height, width), min(height, width)):
             continue
         start = top * board.size + left
         down, across = bottom * board.size + left, top * board.size + right
         corners = (start, down, across) if height >= width else (start, across, down)
         grid = rows(board, corners)
-        area = frozenset(p for row in grid for p in row)
-        if not _sealed(diagram, area, height, width) or not _clear(diagram, grid):
+        boundary = board.boundary(frozenset(p for row in grid for p in row))
+        if not boundary <= diagram.target or not _clear(diagram, grid):
             continue
         for r, opposite_r in ((top, bottom), (bottom, top)):
             for c, opposite_c in ((left, right), (right, left)):
@@ -107,9 +127,9 @@ def rectangle_plans(diagram: Diagram) -> dict[int, Frame]:
                     (height, width, vertical, horizontal),
                     (width, height, horizontal, vertical),
                 ):
-                    if _supported(h, w):
+                    frame = (origin, end, across)
+                    if _fits(board, frame, h, w, len(boundary)):
                         move = origin + (across - origin) // (w - 1)
-                        frame = (origin, end, across)
                         if move != diagram.ko:
                             # A width-three strip has the same opening
                             # from either of its two starting corners.
@@ -128,7 +148,11 @@ def verify_rectangle(diagram: Diagram, move: int, frame: Frame) -> bool:
     except ValueError:
         return False
     height, width = len(grid), len(grid[0])
-    if not _supported(height, width) or move != grid[0][1]:
+    if move != grid[0][1]:
         return False
-    area = frozenset(p for row in grid for p in row)
-    return _sealed(diagram, area, height, width) and _clear(diagram, grid)
+    boundary = board.boundary(frozenset(p for row in grid for p in row))
+    return (
+        boundary <= diagram.target
+        and _fits(board, frame, height, width, len(boundary))
+        and _clear(diagram, grid)
+    )

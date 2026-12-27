@@ -89,21 +89,77 @@ class StripProofs(unittest.TestCase):
                             self.assertTrue(verify_strip(diagram, mapping[move], plans[mapping[move]]))
 
     def test_every_prefix_has_a_closing_point_or_a_complete_boundary(self):
-        for rows in (EYE, BAYS):
-            diagram = puzzle(rows)
+        for diagram in (puzzle(EYE), puzzle(BAYS), changed(puzzle(BAYS), "B12", "O")):
             board, target = diagram.board, target_chain(diagram)
             for plan in strip_plans(diagram).values():
                 for edge, backing in plan:
-                    self.assertTrue(set(edge) <= target.liberties)
+                    self.assertTrue(set(edge[1:]) <= target.liberties)
                     self.assertIn(backing[0], target.liberties)
                     for size in range(1, len(edge) + 1):
                         prefix = frozenset(edge[:size])
                         occupied = target.stones.union(backing[:size])
                         closure = set(edge[size:size + 1])
                         self.assertEqual(board.boundary(prefix) - occupied, closure)
+                        self.assertTrue(prefix <= board.boundary(occupied))
                         if closure:
-                            self.assertNotIn(edge[0], closure)
-                            self.assertIn(backing[size], board.boundary(occupied))
+                            liberties = board.empty_in(board.boundary(occupied))
+                            self.assertNotIn(backing[size], closure)
+                            self.assertTrue(closure | {backing[size]} <= liberties)
+
+    def test_invaded_opening_and_all_three_invaded_reserves(self):
+        for color, opponent in (("X", "O"), ("O", "X")):
+            for starts, openings in (
+                ("B12", "B11 H11 M11 B3 F3 H3 M3"),
+                ("B12 H12 B2 H2", "B11 H11 B3 H3"),
+            ):
+                diagram = puzzle(BAYS, color)
+                for name in starts.split():
+                    diagram = changed(diagram, name, opponent)
+                with self.subTest(color=color, starts=starts):
+                    report = move_report(diagram)
+                    self.assertEqual(report["status"], "PROVEN_STRIP_MOVE")
+                    self.assertCountEqual([m["move"] for m in report["moves"]], openings.split())
+                    self.assertEqual(verify_bundle(report, diagram)["claims_verified"], len(openings.split()))
+                    for move in report["moves"]:
+                        self.assertEqual(len(move["strips"]), 4)
+                        endpoints = {s["edge"][0] for s in move["strips"]}
+                        self.assertTrue(set(starts.split()) <= endpoints)
+                        cells = [p for s in move["strips"] for p in s["edge"] + s["backing"]]
+                        self.assertEqual(len(cells), len(set(cells)))
+
+    def test_two_point_invaded_edge_has_two_distinct_liberties_after_opening(self):
+        diagram = puzzle(["XXXXXX", "XO...X", "X....X", "XX...X", "X.X..X", "XXXXXX"])
+        board = diagram.board
+        move = board.point("C5")
+        plan = strip_plans(diagram)[move]
+        edge, backing = plan[0]
+        self.assertEqual([board.coord(p) for p in edge], ["B5", "B4"])
+        self.assertEqual([board.coord(p) for p in backing], ["C5", "C4"])
+        self.assertNotIn(backing[1], target_chain(diagram).liberties)
+        self.assertTrue(verify_strip(diagram, move, plan))
+        # B4 is the closing point. If the opponent extends there, C4
+        # remains a liberty and is also the only exit for both invaders.
+        extended = diagram.target | {move}
+        self.assertTrue({edge[1], backing[1]} <= board.empty_in(board.boundary(extended)))
+        self.assertEqual(board.boundary(frozenset(edge)) - extended, {backing[1]})
+        self.assertEqual(board.boundary(frozenset({edge[0]})) - extended, {edge[1]})
+
+    def test_only_first_opposing_edge_stone_is_allowed(self):
+        base = puzzle(EYE)
+        diagram = changed(base, "B8", "O")
+        move = diagram.board.point("C8")
+        plan = strip_plans(diagram)[move]
+        for point in ("B7", "B4", "C7", "C4"):
+            blocked = changed(diagram, point, "O")
+            self.assertFalse(verify_strip(blocked, move, plan))
+            self.assertNotIn(move, strip_plans(blocked))
+        self.assertFalse(verify_strip(changed(base, "B8", "X"), move, plan))
+        # The first edge cell never receives a friendly move in this strategy.
+        past = changed(base, "B8", "X").board.cells
+        self.assertTrue(verify_strip(replace(diagram, forbidden=frozenset({past})), move, plan))
+        atari = puzzle(["XXXXX", "XOOOX", "XOOOX", "XOO.X", "XXXXX"])
+        self.assertEqual(len(target_chain(atari).liberties), 1)
+        self.assertFalse(strip_plans(atari))
 
     def test_missing_eye_end_cap_or_free_row(self):
         base = puzzle(EYE)

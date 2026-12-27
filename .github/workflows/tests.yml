@@ -30,3 +30,5 @@ jobs:
         run: python audit_small.py
       - name: Run the demo
         run: python go_algebra.py demo
+      - name: Verify every enclosed rectangle dimension through 23 by 23
+        run: python audit_rectangles.py

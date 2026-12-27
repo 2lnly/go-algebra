@@ -147,7 +147,7 @@ function draw() {
     else if (rectangle?.[length]?.[1] === name) mark = "selected-response";
     else if (strip && name === strip.edge[stripStep]) mark = "potential";
     else if (strip && name === strip.backing[stripStep]) mark = "selected-response";
-    else if (strip?.edge.includes(name)) mark = "edge";
+    else if (strip?.edge.includes(name)) mark = cell === "." ? "edge" : "invader";
     else if (strip?.backing.includes(name)) mark = "backing";
     else if (eyes.has(name)) mark = "eye";
     else if (sweep.has(name)) mark = "enclosure";

@@ -1,6 +1,6 @@
 # Go Algebra Lab
 
-Version 0.20.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.21.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 A mathematical Go life/death rule engine with **no move-sequence search,
 neural networks, training data, or learned evaluations**.
@@ -130,13 +130,37 @@ python3 go_algebra.py analyze examples/two_eyes.txt --json
 python3 -m unittest -v
 python3 benchmark.py --symmetries
 python3 audit_small.py
+python3 audit_rectangles.py
 ```
 
 GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
 and 3.13 for pushes and pull requests. The project uses only Python's standard
-library. The 93 authored regression cases cover 744 checks under all eight
+library. The 95 authored regression cases cover 760 checks under all eight
 symmetries. They measure performance on these specific positions, including
 expected refusals. They cannot estimate accuracy on arbitrary tsumego.
+
+### Rectangle coverage
+
+`python3 audit_rectangles.py` checks all **529 ordered pairs of side
+lengths from 1 to 23**. Each fixture is an isolated empty rectangle
+inside a single chain, with the defender first, no ko and no prior
+history. Each fills the rest of a square board with friendly stones.
+
+| Result | Dimensions checked |
+| --- | ---: |
+| Life immediately | 42 |
+| Life with a required response | 43 |
+| Three gates | 2 |
+| Four gates | 3 |
+| Rectangle strategy | 435 |
+| Forced capture | 4 |
+
+The audit solves 276 shapes directly and transposes 253 proofs. It
+verifies 4,380 claims against the independently constructed boards.
+The four losses are 1×1, 1×2, 2×1 and 2×2. There is a separate
+attacker-first check for areas of at most four points. The audit
+checks rule coverage and proof consistency. Its expected outcomes
+come from these same mathematical arguments.
 
 ### Exhaustive small-board check
 

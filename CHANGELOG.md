@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.21.0
+
+- Extend the strip argument to an opposing stone on the first edge
+  point. Add two 115-point examples with one and four intruders.
+- Audit 529 defender-first rectangle dimensions up to 23×23, transport
+  proofs across the diagonal and check every submitted claim. Run
+  this audit in GitHub Actions.
+
 ## 0.20.0
 
 - Prove life in fully surrounded empty rectangles with sides at least

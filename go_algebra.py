@@ -16,7 +16,7 @@ from pathlib import Path
 from go_strip import Plan as StripPlan
 from go_rectangle import Frame
 
-VERSION = "0.20.0"
+VERSION = "0.21.0"
 MIAI_RULES = frozenset({"miai-connect", "miai-split", "miai-separator"})
 PAIR_RULES = frozenset({"pair-wall", "pair-pocket", "pair-race"})
 PAIRED_RULES = frozenset({"paired-wall", "paired-pocket", "paired-race"})
@@ -1164,6 +1164,9 @@ def explain_move(diagram: Diagram, proof: MoveProof) -> str:
         return explanation + private_eye_details(diagram, proof.eyespace, proof.move)
     if proof.rule == "strip-life":
         edge, backing = proof.strips[0]
+        if diagram.board.cells[edge[0]] != ".":
+            explanation += (f" The intruder at {diagram.board.coord(edge[0])} is inside "
+                            "the strip. Closing a completely occupied row captures it.")
         explanation += (f" First try {diagram.board.coord(edge[1])}. "
                         f"If blocked, take {diagram.board.coord(backing[1])}.")
         if len(proof.strips) == 1:

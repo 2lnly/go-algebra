@@ -1,12 +1,14 @@
-"""Force a vital region along a straight row of target liberties.
+"""Force a vital region along the side of the target.
 
 Number the edge e[0..n-1] and the parallel backing row b[0..n-1].
-Play b[0]. After extending through b[i], close at e[i+1] if available.
-This encloses e[0..i], all of which touches the target. If completely
-occupied by intruders it is captured by the closure. If the opponent
-instead occupies e[i+1], extend through b[i+1]. Until closure e[0] and
-e[i+1] are liberties before every opposing turn. All extensions join
-the target, and the last backing stone closes the whole edge.
+Only e[0] may already contain an opponent. Play b[0], joining the
+target. After extending through b[i], both e[i+1] and b[i+1] are free
+liberties before the opposing turn. The former already touched the
+target and the latter touches b[i]. If e[i+1] remains free, close
+there. Otherwise extend through b[i+1]. The last backing stone closes
+the whole edge. Each enclosed edge point touches the new chain. Even
+if the entire prefix contains opponents, closure takes that chain's
+last liberty and captures it before the suicide check.
 
 An independent vital region supplies the other eye. Alternatively,
 three disjoint reserve strips suffice. At most one opposing play can
@@ -45,7 +47,9 @@ def _strip(
     while point not in target.stones:
         neighbors = grid[point]
         flank, back = point - offset, point + offset
-        if (point not in target.liberties or (edge and point in unsafe)
+        # The first edge point will never be a friendly placement.
+        invaded_start = point == start and board.cells[point] not in (".", target.color)
+        if ((not invaded_start and point not in target.liberties) or (edge and point in unsafe)
                 or (flank in neighbors and flank not in target.stones)
                 or back not in neighbors or board.cells[back] != "." or back in unsafe):
             return None

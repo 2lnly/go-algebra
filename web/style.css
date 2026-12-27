@@ -92,6 +92,7 @@ select { max-width: 100%; padding: 6px; background: none; font: bold 25px Georgi
 #strip-steps span { color: #195494 }
 .mark.edge, .mark.backing { width: 23%; height: 23%; background: #126453; border-radius: 50% }
 .mark.backing { background: #195494; border-radius: 2px }
+.mark.invader { width: 48%; height: 48%; border: 2px solid white; border-radius: 50%; background: #923c1d }
 #reason h3 { font-size: 14px; margin: 0 0 6px }
 #pair-map p, #gate-map p { font-size: 13px }
 #pairs, #gate-rows { display: grid; gap: 5px; margin-top: 8px }

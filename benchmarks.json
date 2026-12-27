@@ -1,6 +1,8 @@
 {
   "description": "Authored structural regressions, not a representative tsumego strength benchmark.",
   "cases": [
+    {"id":"invaded-bays","file":"examples/invaded_bays.txt","target":"A13","turn":"X","status":"PROVEN_STRIP_MOVE","moves":["B11","H11","B3","H3"]},
+    {"id":"one-intruder","file":"examples/one_intruder.txt","target":"A13","turn":"X","status":"PROVEN_STRIP_MOVE","moves":["B11","H11","M11","B3","F3","H3","M3"]},
     {"id":"deep-rectangle","file":"examples/deep_rectangle.txt","target":"A9","turn":"X","status":"PROVEN_RECTANGLE_MOVE","moves":["C8","E8","C2","E2"]},
     {"id":"three-wide","file":"examples/three_wide.txt","target":"A8","turn":"X","status":"PROVEN_RECTANGLE_MOVE","moves":["C7","C2"]},
     {"id":"four-wide","file":"examples/four_wide.txt","target":"A7","turn":"X","status":"PROVEN_RECTANGLE_MOVE","moves":["C6","D6","C2","D2"]},

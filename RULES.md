@@ -261,8 +261,9 @@ adjacent pair and anchor, at most quadratic work in the region size.
 
 ### Making eyes along strips
 
-Let `e₁…eₙ` be consecutive empty points in a straight line, all
-liberties of the target. The parallel backing row `b₁…bₙ` is empty,
+Let `e₁…eₙ` be consecutive points in a straight line. All must be
+vacant target liberties except that `e₁` can already contain an
+opposing stone. The parallel backing row `b₁…bₙ` is empty,
 with `bᵢ` next to `eᵢ`. Require `n ≥ 2`, and require `b₁` to touch
 the target. The opposite flank and both ends of the edge row are
 bounded by the target or by the edge of the board. Check prior friendly
@@ -276,11 +277,13 @@ the whole strip. This is a single invariant for all lengths.
 
 Before each opposing turn prior to closure, the earlier opposing plays
 must have occupied exactly `e₂…eᵢ`. Otherwise the defender could have
-closed already. Thus `e₁` and `eᵢ₊₁` are distinct liberties and target
-capture is impossible. Occupying the latter leaves the next backing
-point free. Every friendly stone joins the target. At closure a wholly
-occupied edge prefix is captured. Any remaining vacancy in the prefix
-touches the target, making it a vital region.
+closed already. Thus `eᵢ₊₁` and `bᵢ₊₁` are distinct liberties of
+the enlarged target. The latter touches the current backing stone.
+Occupying the edge leaves the next backing point free. Every friendly
+stone joins the target. At closure a wholly occupied prefix is captured
+before the suicide check, even if it began with a stone at `e₁`.
+Each vacancy in the prefix touches the new backing, making this a
+vital region.
 
 One separate vital region bounded solely by the target suffices for
 the other eye. Otherwise require **three reserve strips**. All four

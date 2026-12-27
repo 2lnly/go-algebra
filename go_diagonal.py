@@ -51,29 +51,33 @@ def formation(grid: tuple[tuple[int, ...], ...]) -> Diagonal:
                     grid[2][1], (grid[2][3], grid[0][1]))
 
 
-def verify_diagonal(diagram: Diagram, move: int, frame: Frame) -> bool:
-    """Check the submitted orientation without finding any alternative."""
+def checked_square(diagram: Diagram, move: int, frame: Frame) -> tuple[tuple[int, ...], ...] | None:
+    """Common wall, opening and repetition checks for 4×4 strategies."""
     board = diagram.board
     if (not diagram.target or diagram.to_play != board.cells[min(diagram.target)]
             or type(move) is not int or move == diagram.ko):
-        return False
+        return None
     try:
         grid = rows(board, frame)
     except ValueError:
-        return False
-    if len(grid) != 4 or len(grid[0]) != 4:
-        return False
-    shape = formation(grid)
-    if move != shape.opening:
-        return False
+        return None
+    if len(grid) != 4 or len(grid[0]) != 4 or move != grid[1][2]:
+        return None
     area = frozenset(p for row in grid for p in row)
     boundary = board.boundary(area)
     # The opening stays on the board through every later friendly
     # placement, so it alone excludes the entire supplied history.
-    return (len(boundary) == 16 and boundary <= diagram.target
-            and all(board.cells[p] != diagram.to_play for p in area)
-            and all(board.cells[p] == "." for p in shape.required())
-            and all(past[move] != diagram.to_play for past in diagram.forbidden))
+    if (len(boundary) != 16 or not boundary <= diagram.target
+            or any(board.cells[p] == diagram.to_play for p in area)
+            or any(past[move] == diagram.to_play for past in diagram.forbidden)):
+        return None
+    return grid
+
+
+def verify_diagonal(diagram: Diagram, move: int, frame: Frame) -> bool:
+    """Check the submitted orientation without finding any alternative."""
+    grid = checked_square(diagram, move, frame)
+    return grid is not None and all(diagram.board.cells[p] == "." for p in formation(grid).required())
 
 
 def squares(diagram: Diagram):

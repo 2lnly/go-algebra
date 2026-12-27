@@ -11,6 +11,7 @@ const rules = {
   "four-gates": "Connect the pair and make two eyes",
   "strip-life": "Force an eye along the edge",
   "diagonal-life": "Connect across the diagonal",
+  "flank-life": "Connect along the side",
   "rectangle-life": "Two eyes inside a rectangle",
   "rectangle-response": "Make two eyes after an invasion",
   "three-sides": "Build two eyes along three sides",
@@ -127,6 +128,7 @@ function draw() {
   const pocketMap = view?.pockets;
   const strip = view && report.moves[choice].strips?.[stripIndex];
   const diagonal = view?.diagonal;
+  const flank = view?.flank?.routes[diagonalIndex];
   const connection = diagonal && Object.keys(diagonal.anchors)[diagonalIndex];
   const rectangle = view?.rectangle;
   const length = Number($("length").value);
@@ -177,7 +179,10 @@ function draw() {
     button.dataset.coord = name;
     if (cell !== ".") button.append(node("span", "", "stone " + cell));
     let mark = "";
-    if (diagonal?.reserve.includes(name)) mark = "response";
+    if (flank?.anchor === name) mark = "potential";
+    else if (flank?.first.includes(name)) mark = "finish";
+    else if (flank?.second.includes(name)) mark = "response";
+    else if (diagonal?.reserve.includes(name)) mark = "response";
     else if (name === diagonal?.opposite) mark = "enclosure";
     else if (name === connection) mark = "potential";
     else if (diagonal?.anchors[connection].includes(name)) mark = "finish";
@@ -253,6 +258,7 @@ function draw() {
   if (view?.private) changes.push("Green marks the private space. The other rings mark escape points.");
   if (strip) changes.push("The green ring closes the eye. If blocked, extend at the blue square.");
   if (diagonal) changes.push("Green marks the connection. The diamonds show ways to close the eye. The blue squares are the reserve pair.");
+  if (flank) changes.push("Green marks the connection. Aim for one diamond and one blue square. If blocked, follow the alternative in the guide.");
   if (ring) changes.push("Green marks the required vacancies other than the opening." +
     (view.far_strip ? " The ends of the two side strips may be at different heights." : " The center can contain stones of either color."));
   else if (rectangle) changes.push("Green rings show the first eye. Blue dots show its backing." +
@@ -331,6 +337,8 @@ function render(message = "") {
   $("strip-map").hidden = !strips;
   $("diagonal-map").hidden = !view?.diagonal;
   if (view?.diagonal) renderDiagonal(view.diagonal);
+  $("flank-map").hidden = !view?.flank;
+  if (view?.flank) renderFlank(view.flank);
   $("rectangle-map").hidden = !rectangle;
   if (rectangle) {
     $("ring-toggle").hidden = !!view.intruder || (!view.far_strip && view.required.length === rectangle.length * rectangle[0].length);
@@ -410,6 +418,7 @@ function render(message = "") {
   setText("rule", defense ? "Why the chain survives" :
     move ? rules[move.rule] : alive ? "Two protected regions" : lost ? "Why the chain falls" : "What this means");
   let why = move?.reason;
+  if (view?.flank) why = view.flank.start;
   if (move?.rule === "split-eyespace") why = move.move + " divides one space into separate regions. The marked chain now has two protected regions and can survive even if " + turn + " keeps passing.";
   if (move?.rule === "star-nakade") why = "Every other point in the chamber touches " + move.move + ". Playing there prevents two eyes. The surrounding wall holds until capture.";
   if (alive) why = "This chain already has enough protected regions to survive even if its owner always passes.";
@@ -626,6 +635,24 @@ $("show-ring").onchange = () => {
   preview = true;
   render();
 };
+
+function renderFlank(flank) {
+  const options = $("flank-options");
+  options.replaceChildren();
+  flank.routes.forEach((route, i) => {
+    const b = node("button", (i ? "If blocked · " : "First · ") + route.anchor);
+    b.dataset.flank = route.anchor;
+    press(b, i === diagonalIndex);
+    b.onclick = () => {
+      diagonalIndex = i;
+      preview = true;
+      render();
+      options.children[i].focus({preventScroll:true});
+    };
+    options.append(b);
+  });
+  setText("flank-guide", flank.routes[diagonalIndex].note);
+}
 
 function renderDiagonal(diagonal) {
   const options = $("diagonal-options");

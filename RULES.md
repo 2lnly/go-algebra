@@ -281,6 +281,14 @@ to the wall. Blocking both ways to close the eye uses all opposing
 turns outside the reserve and leaves the far center free. The
 verifier checks the submitted orientation against the original board.
 
+### A preferred side connection
+
+The [side defense](FLANK.md) covers attacks on the same or opposite
+sides of a 4×4 square. With the preferred connection, the first two
+opposing turns can leave at most one of two sets with a single choice.
+Using both turns on the smaller set instead frees a central connection.
+The full argument checks the other anchor and every eye boundary.
+
 ### Making eyes along strips
 
 Let `e₁…eₙ` be consecutive points in a straight line. All must be

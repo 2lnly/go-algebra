@@ -100,6 +100,10 @@ def preview(diagram: Diagram, proof: dict) -> dict:
             if empty and empty <= liberties:
                 eyes.append([after.coord(point) for point in sorted(empty)])
     result = {"rows": after.rows(), "eyes": eyes, "captured": captured}
+    if proof["rule"] == "flank-life":
+        from go_flank import guide
+
+        result["flank"] = guide(board, tuple(board.point(p) for p in proof["frame"]))
     if proof["rule"] == "diagonal-life":
         from go_diagonal import formation
         from go_rectangle import rows

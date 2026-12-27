@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.37.0
+
+- Use a preferred connection for side invasions. Resolve twelve
+  more placements of two attacking stones in a 4×4 square.
+- Check the fifteen possible eye boundaries under all eight
+  symmetries. Compare the two connections in Occupied flank.
+
 ## 0.36.0
 
 - Defend a 4×4 square with the attacker moving first and any

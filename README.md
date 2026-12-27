@@ -1,6 +1,6 @@
 # Go Algebra Lab
 
-Version 0.36.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.37.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 Find a move to live or kill in Go using geometry, graph theory and
 symmetry. The solver checks each proposed opening on its own.
@@ -226,7 +226,7 @@ python3 audit_intrusions.py --max-side 23 --jobs 4
 
 GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
 and 3.13 for pushes and pull requests. The project uses only Python's standard
-library. The 162 authored regression cases cover 1296 checks under all eight
+library. The 166 authored regression cases cover 1328 checks under all eight
 symmetries. They measure performance on these specific positions, including
 expected refusals. They cannot estimate accuracy on arbitrary tsumego.
 
@@ -299,6 +299,12 @@ corners occupied, Black can survive a fifth attack. [Quarter
 turns](DIAGONAL.md#when-the-attacker-moves-first) pair up every
 point with another attack that allows the same defense. For
 example, either B4 or C4 leaves Black D4.
+
+In [Occupied flank](examples/occupied_flank.txt), Black D4 must
+prefer the connection at E4, using D5 when E4 is blocked. The
+[side defense](FLANK.md) handles five possible occupied points.
+Rotations and reflections matter because the two connections have
+different roles.
 
 ### Exhaustive small-board check
 
@@ -471,6 +477,7 @@ must differ from the input and from one another.
 | `PROVEN_STRIP_MOVE` | Follow the ordered rows in `strips` or the three sides indicated by `frame`. The number of required plays depends on which closing points get blocked. |
 | `PROVEN_PAIR_MOVE` | After the opening secure one point in each of the [eye_pairs](EYE_PAIRS.md). Answer a move in an untouched pair by taking its mate. |
 | `PROVEN_DIAGONAL_MOVE` | Keep the reserve pair available while following the [diagonal proof](DIAGONAL.md) oriented by the three corners in `frame`. |
+| `PROVEN_FLANK_MOVE` | Connect on the preferred side if free. The [side defense](FLANK.md) gives the two sets of points to secure. |
 | `PROVEN_RECTANGLE_MOVE` | The three corners in `frame` orient the [rectangle strategy](RECTANGLES.md). Further friendly moves are required. |
 | `PROVEN_KILL_MOVE` | The move captures the target or a structural rule proves that capture can be forced. |
 | `TARGET_ALREADY_ALIVE` | A current structural certificate proves pass-life. |

@@ -1,6 +1,10 @@
 {
   "description": "Authored structural regressions, not a representative tsumego strength benchmark.",
   "cases": [
+    {"id":"occupied-flank","file":"examples/occupied_flank.txt","target":"A6","turn":"X","status":"PROVEN_FLANK_MOVE","moves":["D4"]},
+    {"id":"side-pair","file":"examples/side_pair.txt","target":"A6","turn":"X","status":"PROVEN_FLANK_MOVE","moves":["D4","D3"]},
+    {"id":"level-pair","file":"examples/level_pair.txt","target":"A6","turn":"X","status":"PROVEN_FLANK_MOVE","moves":["C4","D4"]},
+    {"id":"offset-pair","file":"examples/offset_pair.txt","target":"A6","turn":"X","status":"PROVEN_FLANK_MOVE","moves":["D4","C3"]},
     {"id":"busy-bays","file":"examples/busy_bays.txt","target":"A13","turn":"X","status":"PROVEN_STRIP_MOVE","moves":["B3","M3"]},
     {"id":"short-bays","file":"examples/short_bays.txt","target":"A13","turn":"X","status":"PROVEN_STRIP_MOVE","moves":["L12","L5"]},
     {"id":"short-intruder","file":"examples/short_intruder.txt","target":"A13","turn":"X","status":"PROVEN_STRIP_MOVE","moves":["L12","L5","B3"]},

@@ -85,15 +85,15 @@ select { max-width: 100%; padding: 6px; background: none; font: bold 25px Georgi
 #show-ring { width: 16px; height: 16px; margin: 0; accent-color: var(--green) }
 .mark.ring-point { width: 27%; height: 27%; border-radius: 50%; background: #126453; border: 1px solid #f2fff7 }
 #rectangle-map p, #rectangle-map a { font-size: 13px; line-height: 1.55; margin-bottom: 8px }
-#plan-map, #sector-map, #link-map, #diagonal-map { border-radius: 12px; padding: 14px; margin-top: 15px; background: #f0f3ed }
+#plan-map, #sector-map, #link-map, #diagonal-map, #flank-map { border-radius: 12px; padding: 14px; margin-top: 15px; background: #f0f3ed }
 #links { display: flex; flex-wrap: wrap; gap: 6px; max-height: 185px; overflow: auto }
 #links button { background: white; font-size: 13px; padding: 8px; border: 1px solid var(--line) }
 #links button[aria-pressed=true] { background: #13594c; color: white }
 #link-map p, #link-map a { font-size: 13px; line-height: 1.55; margin: 8px 0 }
 #link-map a { color: var(--green); text-underline-offset: 3px }
-#diagonal-options { width: fit-content }
-#diagonal-map p, #diagonal-map a { font-size: 13px; line-height: 1.55; margin: 8px 0 }
-#diagonal-map a { color: var(--green); text-underline-offset: 3px }
+#diagonal-options, #flank-options { width: fit-content; flex-wrap: wrap }
+:is(#diagonal-map, #flank-map) :is(p, a) { font-size: 13px; line-height: 1.55; margin: 8px 0 }
+:is(#diagonal-map, #flank-map) a { color: var(--green); text-underline-offset: 3px }
 #private-proof { display: inline-block; margin-top: 10px; color: var(--green); font-size: 13px; text-underline-offset: 3px }
 #sectors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin-bottom: 10px }
 #sectors button { justify-content: space-between; padding: 8px; font-size: 13px; gap: 3px }

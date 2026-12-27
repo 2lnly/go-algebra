@@ -17,7 +17,7 @@ from go_strip import Plan as StripPlan
 from go_rectangle import Frame
 from go_twin import Links
 
-VERSION = "0.36.0"
+VERSION = "0.37.0"
 MIAI_RULES = frozenset({"miai-connect", "miai-split", "miai-separator"})
 PAIR_RULES = frozenset({"pair-wall", "pair-pocket", "pair-race", "pair-private"})
 PAIRED_RULES = frozenset({"paired-wall", "paired-pocket", "paired-race", "paired-private"})
@@ -31,6 +31,7 @@ STRATEGY_STATUS = {
     "three-sides": "PROVEN_STRIP_MOVE",
     "pair-life": "PROVEN_PAIR_MOVE",
     "diagonal-life": "PROVEN_DIAGONAL_MOVE",
+    "flank-life": "PROVEN_FLANK_MOVE",
 }
 
 
@@ -680,12 +681,18 @@ def verify_move_proof(diagram: Diagram, proof: MoveProof) -> bool:
         if proof.strips and proof.rule != "strip-life":
             return False
         if proof.frame is not None and proof.rule not in {
-            "rectangle-life", "rectangle-response", "three-sides", "diagonal-life",
+            "rectangle-life", "rectangle-response", "three-sides", "diagonal-life", "flank-life",
         }:
             return False
         if proof.links and proof.rule != "pair-life":
             return False
         after = play_once(diagram, proof.move)
+        if proof.rule == "flank-life":
+            from go_flank import verify_flank
+
+            return (proof.goal == "live" and proof.life is None and proof.support is None
+                    and not proof.eyespace and proof.frame is not None
+                    and verify_flank(diagram, proof.move, proof.frame))
         if proof.rule == "diagonal-life":
             from go_diagonal import verify_diagonal
 
@@ -1129,6 +1136,12 @@ def find_moves(diagram: Diagram) -> Recommendation:
             diagonals = [MoveProof("diagonal-life", p, goal, frame=frame)
                          for p, frame in sorted(diagonal_plans(diagram).items())]
             result = try_fallback(diagram, result, diagonals)
+            if not result.moves:
+                from go_flank import plans as flank_plans
+
+                flanks = [MoveProof("flank-life", p, goal, frame=frame)
+                          for p, frame in sorted(flank_plans(diagram).items())]
+                result = try_fallback(diagram, result, flanks)
     return result
 
 
@@ -1221,6 +1234,7 @@ def check_candidates(diagram: Diagram, goal: str, candidates: list[MoveProof]) -
 
 
 RULE_REASONS = {
+    "flank-life": "Choose the preferred wall connection and protect two sets of closing points.",
     "diagonal-life": "Use the two sides of the diagonal to secure separate eyes.",
     "rectangle-life": "Force an eye along one side. If it spans at least five points, divide it. Otherwise use the remaining walls to make a second eye.",
     "rectangle-response": "Start away from the intruder. Split a first eye of at least five points. For a shorter eye, use a clear strip or wrap the backing around the obstructed corner.",
@@ -1281,6 +1295,10 @@ def private_eye_details(diagram: Diagram, area: frozenset[int], move: int | None
 
 def explain_move(diagram: Diagram, proof: MoveProof) -> str:
     explanation = RULE_REASONS[proof.rule]
+    if proof.rule == "flank-life":
+        from go_flank import instructions
+
+        return instructions(diagram.board, proof.frame)
     if proof.rule == "diagonal-life":
         from go_diagonal import formation
         from go_rectangle import rows
@@ -1550,6 +1568,8 @@ def print_moves(diagram: Diagram, report: dict | None = None) -> None:
                 doc = "THREE_SIDES.md"
             if proof["rule"] == "diagonal-life":
                 doc = "DIAGONAL.md"
+            if proof["rule"] == "flank-life":
+                doc = "FLANK.md"
             print(f"    From {origin} toward {end}, across to {across}. See {doc}.")
         if proof["rule"] in MIAI_RULES:
             print("    Response points · " + ", ".join(proof["eyespace"]))

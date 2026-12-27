@@ -20,6 +20,8 @@ const rules = {
   "square-nakade": "Invade the square",
   "liberty-race": "Count the outside liberties",
   "shared-liberties": "Close the exits",
+  "sweep-wall": "Advance the living wall",
+  "anchor-wall": "Make eyes inside the enclosure",
 };
 let puzzle, examples, report, tool = "target", choice = 0, preview = false, revision = 0;
 let dialogSession = 0;
@@ -70,6 +72,8 @@ function draw() {
   const rows = view?.rows || puzzle.rows;
   const n = rows.length;
   const eyes = new Set(view?.eyes.flat());
+  const sweep = new Set(view && ["sweep-wall", "anchor-wall"].includes(report.moves[choice].rule)
+    ? report.moves[choice].eyespace : []);
   const responses = new Set(view && report.status === "PROVEN_MIAI_MOVE" ? report.moves[choice].eyespace : []);
   const active = document.activeElement;
   const focus = active?.classList.contains("point") ? active.dataset.coord : null;
@@ -99,6 +103,7 @@ function draw() {
     else if (name === puzzle.target) mark = "target";
     else if (name === move) mark = preview ? "played" : "move";
     else if (eyes.has(name)) mark = "eye";
+    else if (sweep.has(name)) mark = "enclosure";
     else if (!preview && name === puzzle.ko) mark = "ko";
     if (mark) button.append(node("span", "", "mark " + mark));
     button.title = [name, color[cell], mark].filter(Boolean).join(" · ");
@@ -132,6 +137,7 @@ function draw() {
   };
   const changes = [];
   if (eyes.size) changes.push("Green dots show vital regions.");
+  if (sweep.size) changes.push("Rings mark the area to close.");
   if (responses.size) changes.push("Blue squares show safe replies.");
   if (view?.captured.some(name => !responses.has(name))) changes.push("Crosses show captures.");
   setText("hint", preview ? "One-move preview. " + changes.join(" ") + " Click to return." : hints[tool]);
@@ -186,11 +192,15 @@ function render(message = "") {
   if (!verified) why = "None of the current rules proves a winning move here. The puzzle may still have a solution.";
   setText("why", why);
   const evidence = [];
-  if (lost) evidence.push("Capture area · " + report.capture_certificate.area.join(", "));
+  if (lost) {
+    const area = report.capture_certificate.area;
+    evidence.push("Capture area · " + (area.length > 10 ? area.length + " points" : area.join(", ")));
+  }
   if (miai) evidence.push("Miai · " + move.eyespace.join(" or "));
   if (view?.eyes.length) evidence.push("Vital regions · " + view.eyes.map(group => group.join(", ")).join(" / "));
   if (view?.captured.length) evidence.push("Captured · " + view.captured.join(", "));
-  if (!evidence.length && move?.eyespace.length) evidence.push("Key points · " + move.eyespace.join(", "));
+  if (!evidence.length && move?.eyespace.length) evidence.push(move.eyespace.length > 10 ?
+    "Enclosure · " + move.eyespace.length + " points" : "Key points · " + move.eyespace.join(", "));
   setText("evidence", evidence.join("   "));
   const stats = $("stats");
   stats.replaceChildren();

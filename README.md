@@ -1,6 +1,6 @@
 # Go Algebra Lab
 
-Version 0.9.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.10.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 A mathematical Go life/death rule engine with **no move-sequence search,
 neural networks, training data, or learned evaluations**.
@@ -10,6 +10,15 @@ It can now **recommend living and killing moves** for supported positions,
 with certificates and explicit rule assumptions. It remains a partial solver:
 unsupported positions return `UNRESOLVED`. It also retains static life analysis
 and a symmetry explorer.
+
+### Beyond seven points
+
+Try **Inner wall**. White F6 makes two eyes at E6 and G6 inside Black's
+enclosure. The attacking chain can now fill all 28 of Black's liberties
+without losing its own eyes. Preview the move to see those liberties as
+rings. The previous seven-point argument still applies to its original
+shapes. This new [wall proof](RULES.md#advancing-a-living-wall) has no
+fixed limit on area.
 
 ## Run it
 
@@ -24,7 +33,7 @@ for a free port, then open the URL printed by the command. Press Ctrl+C
 in the terminal to stop. The editor runs on this computer, uses no external
 scripts and keeps edits in memory until the page closes or reloads.
 
-![Go Algebra editor showing the C6 vital point in straight three](docs/editor.png)
+![White plays F6 and makes two eyes inside a 28-liberty enclosure](docs/inner-wall.png)
 
 1. Choose an example or import a text board or SGF setup. To draw your own,
    choose **New board** and place stones using the black and white tools.
@@ -49,6 +58,7 @@ python3 go_algebra.py solve examples/sealed_three.txt --target A7 --turn white
 python3 go_algebra.py solve examples/connect_to_life.txt --target C3
 python3 go_algebra.py solve examples/miai_connect.txt --target F3
 python3 go_algebra.py solve examples/invaded_seven.txt --target A9 --turn white
+python3 go_algebra.py solve examples/inner_wall.txt --target A11 --turn white
 python3 go_algebra.py solve examples/capture.txt --target C3 --json
 python3 go_algebra.py solve examples/sealed_three.sgf --target A7 --output proof.json --sgf-out result.sgf
 python3 go_algebra.py verify proof.json
@@ -64,7 +74,7 @@ python3 audit_small.py
 
 GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
 and 3.13 for pushes and pull requests. The project uses only Python's standard
-library. The 47 authored regression cases cover 376 checks under all eight
+library. The 52 authored regression cases cover 416 checks under all eight
 symmetries. They measure performance on these specific positions, including
 expected refusals. They cannot estimate accuracy on arbitrary tsumego.
 
@@ -78,7 +88,7 @@ counts include diagrams without a reconstructed legal game history.
 | Size | All grids | Valid setups | Marked inputs | Distinct up to symmetry and color | Unresolved inputs |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 2×2 | 81 | 57 | 176 | 16 | 16 |
-| 3×3 | 19,683 | 12,675 | 78,244 | 5,216 | 46,552 |
+| 3×3 | 19,683 | 12,675 | 78,244 | 5,216 | 46,296 |
 
 The audit checks every submitted proof and compares the solver's results
 across each orbit. It also counts orbits independently by Burnside's lemma
@@ -135,6 +145,8 @@ rejects zero-liberty chains but does not reconstruct a legal move history.
 | Connected invasion | A hub or arm that guarantees access to every remaining vacancy | A defensive capture can leave only a previously proved shape, in chambers of up to seven points. |
 | Liberty race | A vital point of a supported chamber shape | Every outside chain has enough liberties to outlast the capture bound. |
 | Shared liberties | A target liberty touching a living attacker | An independently secure wall seals all exits and leaves at most one small internal eye. |
+| Advance a wall | A point adjoining certified stones | The entire reachable space can be closed except for at most two adjacent points. |
+| Establish a wall | A move making the attacking chain pass-alive | The attacking wall can close the target's enclosure without filling its own eyes. |
 
 The star family includes straight three, bent three, T four, and cross five.
 It is a graph rule, not a learned pattern table. Its proof also handles a

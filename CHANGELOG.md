@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.0
+
+- Prove attacks on enclosures of arbitrary size when an independent
+  living wall can advance, including cases where the first move makes
+  that wall alive. Check the full reachable area and repetition history.
+- Show the attacking eyes and enclosure in the one-move editor preview.
+- Add a 28-liberty attack, a 15-point enclosure, an 18-liberty gate,
+  a full-width edge test and counterexamples with unsupported walls.
+
 ## 0.9.0
 
 - Add an exhaustive static audit of all 2×2 and 3×3 setups to CI.

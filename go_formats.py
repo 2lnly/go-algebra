@@ -145,7 +145,7 @@ def _validate_witness_fields(diagram: Diagram, proof: MoveProof) -> None:
     """Reject evidence unrelated to a rule, even when its main claim is valid."""
     if proof.rule in {"last-liberty", "join-chains", "capture-to-live", "connect-to-life"} and proof.eyespace:
         raise ValueError(f"The {proof.rule} rule has no eyespace witness.")
-    if proof.goal == "kill" and proof.life is not None:
+    if proof.goal == "kill" and proof.rule != "anchor-wall" and proof.life is not None:
         raise ValueError("A kill proof cannot claim a post-move life certificate.")
     support = proof.support
     if support is None:

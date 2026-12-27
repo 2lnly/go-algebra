@@ -334,6 +334,52 @@ can be filled directly. Any remaining isolated eye or pair falls by the
 small-chamber argument. The initial shared play remains attached to the
 wall throughout.
 
+## Advancing a living wall
+
+Let `A` be the union of **complete empty components** touching the
+target `T`. These include every point the target could approach through
+empty space, even points several lines away. Require all of
+`N(T ∪ A)` to belong to certified attacker chains `S`. None of their
+supporting regions may intersect `A`. Board edges need no stones.
+
+Call `P = A ∩ N(S)` the ports. Any play there is permanently connected
+to the living wall. For `sweep-wall`, choose an opening `m` in `P`.
+Its vacant neighbors are now ports too. Require the uncovered set
+`A − (P ∪ N({m}))` to be empty, a singleton or an adjacent pair.
+If that condition already holds for `A − P`, the proof also works
+with the defender playing first (`swept-wall`).
+
+On each attacking turn occupy a vacant port, including ports freed by
+captures. Each such turn permanently adds a wall stone, so there are at
+most as many such plays as ports. The target cannot connect through the
+wall. Nor can it gain liberties beyond the enclosure. On the first
+attacking turn with no vacant ports, only the uncovered set can supply
+liberties. One liberty allows immediate capture.
+
+If two liberties remain, both are points of the adjacent pair. Taking
+one is legal via the other. Capturing any detached defender chain this
+way cannot open a liberty for the target, since such a chain would
+already belong to it. It cannot touch the second point either, since
+that would have been another liberty of the detached chain. A defense
+on the second point must therefore capture the first stone to avoid
+suicide, leaving one final liberty. No other defense prevents capture.
+The history guard covers all of `A`, including the distant points.
+
+### Establishing the wall in one move
+
+The `anchor-wall` rule derives candidate points from splits, connections
+and eye extensions of attacking chains on the boundary. It checks one
+proposed move, then requires an attacker life certificate that includes
+the new stone. The entire post-move enclosure must satisfy the stronger
+defender-first condition above. The attacking stone belongs to a wall
+chain and remains permanently present, so later positions cannot equal
+the original input. The earlier-history guard still applies.
+
+In `inner_wall.txt`, White F6 separates E6 and G6. Both eyes are
+independent of the 28 open points between White and Black. A capture
+of the invading chain is impossible under the wall strategy. This
+removes the need to classify a large empty chamber after a recapture.
+
 ## When the defender plays first
 
 `FORCED_CAPTURE` claims that the opponent can force capture even when

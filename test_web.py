@@ -112,6 +112,12 @@ class WebUI(unittest.TestCase):
         self.assertEqual((symmetry["distinct_orientations"], symmetry["stabilizer_size"]), (4, 2))
         self.assertNotIn("B3", {move["move"] for move in restricted["moves"]})
 
+    def test_inner_wall_previews_the_attackers_eyes(self):
+        result = self.request("/api/solve", puzzle("inner_wall", "A11", "O"))
+        self.assertEqual(result["goal"], "kill")
+        self.assertEqual(result["previews"][0]["eyes"], [["E6"], ["G6"]])
+        self.assertEqual(len(result["moves"][0]["eyespace"]), 28)
+
     def test_import_uses_only_setup_and_never_reads_a_local_path(self):
         source = (EXAMPLES / "marked_setup.sgf").read_text(encoding="utf-8")
         loaded = self.request("/api/import", {"source": source})

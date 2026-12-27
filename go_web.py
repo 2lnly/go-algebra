@@ -92,7 +92,8 @@ def preview(diagram: Diagram, proof: dict) -> dict:
     eyes = []
     certificate = proof["life_certificate_after_move"]
     if certificate:
-        target = after.component(min(diagram.target))
+        anchor = board.point(proof["move"]) if proof["rule"] == "anchor-wall" else min(diagram.target)
+        target = after.component(anchor)
         liberties = after.empty_in(after.boundary(target))
         for region in certificate["regions"]:
             empty = after.empty_in(points_from_json(after, region))

@@ -1,6 +1,11 @@
 {
   "description": "Authored structural regressions, not a representative tsumego strength benchmark.",
   "cases": [
+    {"id":"inner-wall","file":"examples/inner_wall.txt","target":"A11","turn":"O","status":"PROVEN_KILL_MOVE","moves":["F6"]},
+    {"id":"sweep","file":"examples/sweep.txt","target":"B6","turn":"O","status":"PROVEN_KILL_MOVE","moves":["E8","F8","B7","C7","D7","G7","H7","C6","D6","E6","F6","G6","H6"]},
+    {"id":"swept-wall","file":"examples/sweep.txt","target":"B6","turn":"X","status":"FORCED_CAPTURE","moves":[]},
+    {"id":"sweep-gate","file":"examples/sweep_gate.txt","target":"C7","turn":"O","status":"PROVEN_KILL_MOVE","moves":["E6"]},
+    {"id":"sweep-gate-live","file":"examples/sweep_gate.txt","target":"C7","turn":"X","status":"PROVEN_LIVE_MOVE","moves":["E6"]},
     {"id":"twin-squares-kill","file":"examples/twin_squares.txt","target":"A9","turn":"O","status":"PROVEN_KILL_MOVE","moves":["D7"]},
     {"id":"invaded-path-kill","file":"examples/invaded_path.txt","target":"A7","turn":"O","status":"PROVEN_KILL_MOVE","moves":["D6"]},
     {"id":"covered-seven-kill","file":"examples/invaded_seven.txt","target":"A9","turn":"O","status":"PROVEN_KILL_MOVE","moves":["D7"]},

@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
-VERSION = "0.9.0"
+VERSION = "0.10.0"
 MIAI_RULES = frozenset({"miai-connect", "miai-split"})
 
 
@@ -640,6 +640,16 @@ def verify_move_proof(diagram: Diagram, proof: MoveProof) -> bool:
                 )
             if proof.rule == "shared-liberties":
                 return proof.eyespace == target.liberties and proof.move in wall_points(diagram, target, proof.support)
+            if proof.rule == "sweep-wall":
+                from go_enclosure import enclosure, sweep_points
+
+                zone = enclosure(diagram, proof.support)
+                return bool(zone and proof.eyespace == zone.area and proof.life is None
+                            and proof.move in sweep_points(diagram.board, zone))
+            if proof.rule == "anchor-wall":
+                from go_enclosure import verify_anchor
+
+                return proof.support is None and verify_anchor(diagram, proof.move, after, proof.eyespace, proof.life)
             race = proof.rule == "liberty-race"
             if not sealed_chamber(diagram, proof.eyespace, proof.support, race=race):
                 return False
@@ -687,6 +697,7 @@ def verify_move_proof(diagram: Diagram, proof: MoveProof) -> bool:
 
 
 CAPTURE_REASONS = {
+    "swept-wall": "The independent wall can reach every escape route. After the wall advances, at most two adjacent points can remain.",
     "small-chamber": "The target has at most two adjacent points. Filling one leaves at most one liberty, and the opponent can force capture even after a pass.",
     "closed-square": "Taking any corner leaves a three-point path. The opponent can take its middle. Passing leaves the whole square open to invasion.",
     "occupied-hub": "An invader holds the center. Every defense inside the chamber consumes a leaf, and the opponent can force capture in the shrinking space.",
@@ -706,6 +717,12 @@ def capture_rule(diagram: Diagram, area: frozenset[int], support: Certificate | 
     attacker = replace(diagram, to_play="O" if target.color == "X" else "X", ko=None)
     if area == target.liberties and wall_points(attacker, target, support):
         return "closed-wall"
+    if support and support.chains:
+        from go_enclosure import enclosure, small
+
+        zone = enclosure(attacker, support)
+        if zone and zone.area == area and small(board, zone.inside):
+            return "swept-wall"
     if len(area) > 5 or not sealed_chamber(attacker, area, support):
         return None
     if support is not None and (any(r & area for r in support.regions)
@@ -728,12 +745,18 @@ def forced_capture(diagram: Diagram, target: Chain) -> CaptureProof | None:
     opponent = "O" if target.color == "X" else "X"
     wall, _ = certify_life(board, opponent, exclude=target.liberties)
     areas = [target.liberties]
+    if wall.chains:
+        from go_enclosure import reachable
+
+        exposed = reachable(board, target)
+        if exposed != target.liberties:
+            areas.append(exposed)
     areas.extend(r for r in board.regions(target.color) if target.liberties < r and len(r) <= 5)
     for area in areas:
         support = wall if board.boundary(target.stones) - area else None
         # A wall may touch only the target's liberties, with no direct
         # contact to the target. Its independent certificate is still needed.
-        if area == target.liberties and wall.chains and board.boundary(target.stones | area):
+        if wall.chains and board.boundary(target.stones | area):
             support = wall
         rule = capture_rule(diagram, area, support)
         if rule:
@@ -788,6 +811,8 @@ def find_moves(diagram: Diagram) -> Recommendation:
         candidates.extend(MoveProof("join-chains", p, goal) for p in sorted(joins - connections))
         candidates.extend(MoveProof("capture-to-live", p, goal) for p in sorted(capture_candidates(diagram)))
     else:
+        from go_enclosure import anchor_candidates, enclosure, sweep_points
+
         if len(target.liberties) == 1:
             candidates.append(MoveProof("last-liberty", next(iter(target.liberties)), goal))
         enemy_life, _ = certify_life(board, diagram.to_play, exclude=target.liberties)
@@ -803,6 +828,14 @@ def find_moves(diagram: Diagram) -> Recommendation:
             MoveProof("shared-liberties", p, goal, target.liberties, support=enemy_life)
             for p in sorted(wall_points(diagram, target, enemy_life))
         )
+        zone = enclosure(diagram, enemy_life)
+        if zone:
+            candidates.extend(
+                MoveProof("sweep-wall", p, goal, zone.area, support=enemy_life)
+                for p in sorted(sweep_points(board, zone))
+            )
+        if not candidates:
+            candidates.extend(MoveProof("anchor-wall", p, goal) for p in sorted(anchor_candidates(diagram, target)))
     result = check_candidates(diagram, goal, candidates)
     if goal == "live" and not result.moves:
         from go_eye_miai import split_candidates
@@ -839,6 +872,11 @@ def check_candidates(diagram: Diagram, goal: str, candidates: list[MoveProof]) -
             after = play_once(diagram, candidate.move)
             if candidate.rule in MIAI_RULES:
                 candidate = replace(candidate, eyespace=miai_witness(diagram, candidate, after))
+            elif candidate.rule == "anchor-wall":
+                from go_enclosure import anchor_certificate
+
+                area, certificate = anchor_certificate(diagram, after)
+                candidate = replace(candidate, eyespace=area, life=certificate)
             elif goal == "live":
                 life, _ = certify_life(after, target.color)
                 candidate = MoveProof(
@@ -872,6 +910,8 @@ def check_candidates(diagram: Diagram, goal: str, candidates: list[MoveProof]) -
 
 
 RULE_REASONS = {
+    "anchor-wall": "This move secures two independent eyes for the attacking chain. The living wall can then advance until the target runs out of liberties.",
+    "sweep-wall": "Extend the living wall at this point, then fill vacant points along its edge. At most one small eye can remain.",
     "cover-nakade": "The invaders form one chain touching every remaining vacancy. A defensive capture leaves a smaller chamber with a known vital point.",
     "miai-connect": "The extended chain has two ways to connect to living stones. After the opponent plays, connect at a listed point that remains empty.",
     "miai-split": "The enclosed region has two ways to split into eyes. After the opponent plays, split at a listed point that remains empty.",
@@ -893,6 +933,8 @@ RULE_REASONS = {
 
 def explain_move(diagram: Diagram, proof: MoveProof) -> str:
     explanation = RULE_REASONS[proof.rule]
+    if proof.rule in {"anchor-wall", "sweep-wall"}:
+        return explanation + f" The enclosure covers {len(proof.eyespace)} open points."
     if proof.rule not in {"cover-nakade", "liberty-race"}:
         return explanation
     board = diagram.board

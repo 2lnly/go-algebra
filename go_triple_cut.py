@@ -26,9 +26,25 @@ if TYPE_CHECKING:
     from go_algebra import Assignments, Diagram
 
 
-# Only this theorem has a cubic worst case. Bound the work per region
-# without limiting the size of the board or the other life certificates.
-MAX_REGION = 32
+def _split_bound(graph: dict[int, frozenset[int]], gate: int) -> int:
+    """Upper bound on the extra components when removing an isolated gate.
+
+    Group its neighbors by their two-edge paths bypassing the gate. Each
+    bypass uses another corner of a grid square. If neither other gate is
+    adjacent or diagonally opposite, all those connections survive. Removing
+    the gate can split its component into at most this many groups.
+    """
+    pending = set(graph[gate])
+    groups = 0
+    while pending:
+        groups += 1
+        stack = [pending.pop()]
+        while stack:
+            p = stack.pop()
+            linked = {q for q in pending if (graph[p] & graph[q]) - {gate}}
+            pending -= linked
+            stack.extend(linked)
+    return groups - 1
 
 
 def _separators(
@@ -36,32 +52,77 @@ def _separators(
 ) -> Iterator[tuple[int, int, int]]:
     """List each connected three-point extension once in canonical order.
 
-    The order is geometric, independent of which vertex might be played
-    first. For each pair a single low-link pass identifies all third
-    vertices that yield two covered, unoccupied components.
+    Nearby gates are neighbors or opposite corners of a complete grid
+    square. Use the first nearby pair as the anchor if one exists. Otherwise
+    all three gates must touch the target, and their local bounds add.
+    Each surviving pair needs one low-link pass for all its third vertices.
     """
-    vertices = sorted(empty, key=lambda p: (p not in liberties, p))
+    near = {}
+    for p in empty:
+        diagonals = {
+            q for v in graph[p] for q in graph[v]
+            if q != p and len(graph[p] & graph[q]) == 2
+        }
+        near[p] = (graph[p] | diagonals) & empty
+
+    # For three isolated gates, an invader or more than nine non-liberties
+    # guarantees an additional, unusable component. Each gate already
+    # touches the target, so it can cover at most three missing points.
+    needed = 2 if len(empty) < len(graph) or len(empty - liberties) > 9 else 1
+    gain = {v: _split_bound(graph, v) for v in liberties}
+    covered_tree = len(liberties) == len(graph) and sum(map(len, graph.values())) == 2 * (len(graph) - 1)
+    vertices = sorted(empty, key=lambda p: (p not in liberties, -gain.get(p, 0), p))
+    rank = {p: i for i, p in enumerate(vertices)}
+    limits = [sum(bound >= k for bound in gain.values()) for k in range(needed + 1)]
     for i, a in enumerate(vertices):
-        if a not in liberties:
-            break
+        local = [b for b in near[a] if rank[b] > i]
+        if not local and not gain.get(a):
+            continue
         reduced = {p: neighbors - {a} for p, neighbors in graph.items() if p != a}
         available = empty - {a}
         adjacent = (liberties | graph[a]) & available
-        for j in range(i + 1, len(vertices) - 1):
-            b = vertices[j]
+        for b in local:
             covered = (adjacent | (graph[b] & available)) - {b}
-            candidates = covered.intersection(vertices[j + 1:])
-            # If b is not attached to the target or a, the third vertex
-            # must join b to them. This is a test on the whole triple.
-            if b not in adjacent:
-                candidates = candidates.intersection(adjacent, graph[b])
-            if candidates:
+            if a not in liberties:
+                # Neither endpoint touches the target. A neighboring pair
+                # needs one attachment, a diagonal pair needs both.
+                links = graph[a] | graph[b] if b in graph[a] else graph[a] & graph[b]
+                candidates = liberties & links
+            elif b not in adjacent:
+                candidates = adjacent & graph[b]
+            else:
+                candidates = covered
+            if not candidates:
+                continue
+            for c in _responses(reduced, b, available, covered, candidates):
+                if (c in near[a] and rank[c] < rank[b]) or (c in near[b] and rank[c] < i):
+                    continue  # an earlier nearby pair owns this triple
+                yield tuple(sorted((a, b, c), key=rank.__getitem__))
+
+        if not gain.get(a):
+            continue
+        for j in range(i + 1, len(liberties) - 1):
+            b = vertices[j]
+            if gain[a] + 2 * gain[b] < needed:
+                break  # all later bounds are at most gain[b]
+            if b in near[a]:
+                continue
+            stop = limits[max(0, needed - gain[a] - gain[b])]
+            candidates = frozenset(vertices[j + 1:stop]) - near[a] - near[b]
+            if covered_tree:
+                # Removing nonadjacent vertices from a tree leaves exactly
+                # 1 + sum(degree - 1) components. The bound is exact and
+                # every surviving vertex is already an empty liberty.
+                for c in candidates:
+                    yield a, b, c
+            elif candidates:
+                covered = (adjacent | (graph[b] & available)) - {b}
                 for c in _responses(reduced, b, available, covered, candidates):
                     yield a, b, c
 
 
 @lru_cache(maxsize=8)
-def _witnesses(diagram: Diagram) -> tuple[tuple[int, tuple[tuple[int, frozenset[int]], ...]], ...]:
+def _witnesses(diagram: Diagram) -> tuple[tuple[int, tuple[tuple[int, int], ...]], ...]:
     from go_algebra import adjacency, target_chain
 
     if not diagram.target:
@@ -73,7 +134,7 @@ def _witnesses(diagram: Diagram) -> tuple[tuple[int, tuple[tuple[int, frozenset[
     neighbors = adjacency(board.size)
     answers = defaultdict(dict)
     for region in board.regions(target.color):
-        if not 5 <= len(region) <= MAX_REGION or not board.boundary(region) <= target.stones:
+        if len(region) < 5 or not board.boundary(region) <= target.stones:
             continue
         empty = board.empty_in(region)
         if len(empty) < 5:
@@ -86,33 +147,56 @@ def _witnesses(diagram: Diagram) -> tuple[tuple[int, tuple[tuple[int, frozenset[
         if len(safe) < 4 or not liberties - {diagram.ko}:
             continue
         graph = {p: region.intersection(neighbors[p]) for p in region}
-        # Each unordered pair has a link consisting of all its safe third
-        # vertices. All three pairs use the same canonical vertex order.
-        links = defaultdict(set)
+        # A long corridor can have cubic output. Cache a bit per safe
+        # completion instead of three set entries per separator.
+        bit = {p: 1 << p if p in safe else 0 for p in empty}
+        links = defaultdict(int)
         for a, b, c in _separators(graph, empty, liberties):
-            for p, q, third in ((a, b, c), (a, c, b), (b, c, a)):
-                if third in safe:
-                    links[p, q].add(third)
+            links[a, b] |= bit[c]
+            links[a, c] |= bit[b]
+            links[b, c] |= bit[a]
 
         for (p, q), link in links.items():
-            if len(link) < 3:
+            if link.bit_count() < 3:
                 continue
             for x, y in ((p, q), (q, p)):
                 if x not in liberties or x == diagram.ko or y not in safe:
                     continue
                 if y in liberties or y in graph[x]:
-                    answers[x][y] = frozenset(link)
+                    answers[x][y] = link
     return tuple((x, tuple(pairs.items())) for x, pairs in answers.items() if len(pairs) >= 2)
 
 
-def triple_cuts(diagram: Diagram) -> dict[int, dict[int, frozenset[int]]]:
+def triple_cuts(diagram: Diagram, *, compact: bool = False) -> dict[int, dict[int, frozenset[int]]]:
     """Return response choices and their safe completions for each opening.
 
     The caller checks the opening with play_once. Both levels of later
     choices use initially empty points without prior friendly occupation,
     so each new friendly stone excludes repetition of an earlier board.
+    Compact mode preserves every opening but limits the witness per
+    opening to eight responses and eight finishes each. The proof needs
+    only two and three, respectively.
     """
-    return {x: dict(pairs) for x, pairs in _witnesses(diagram)}
+    witnesses = _witnesses(diagram)
+    if not witnesses:
+        return {}
+    bits = [(p, 1 << p) for p, cell in enumerate(diagram.board.cells) if cell == "."]
+    decoded = {}
+    results = {}
+    for x, pairs in witnesses:
+        results[x] = {}
+        for y, mask in (sorted(pairs)[:8] if compact else pairs):
+            if compact and mask.bit_count() > 8:
+                subset = 0
+                for _ in range(8):
+                    low = mask & -mask
+                    subset |= low
+                    mask ^= low
+                mask = subset
+            if mask not in decoded:
+                decoded[mask] = frozenset(p for p, bit in bits if bit & mask)
+            results[x][y] = decoded[mask]
+    return results
 
 
 def verify_triple_cut(

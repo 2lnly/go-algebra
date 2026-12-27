@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
-VERSION = "0.15.0"
+VERSION = "0.16.0"
 MIAI_RULES = frozenset({"miai-connect", "miai-split", "miai-separator"})
 
 
@@ -952,7 +952,7 @@ def find_moves(diagram: Diagram) -> Recommendation:
             triples = [
                 MoveProof("three-gates", p, goal, frozenset(options),
                           finishes=tuple(sorted(options.items())))
-                for p, options in sorted(triple_cuts(diagram).items())
+                for p, options in sorted(triple_cuts(diagram, compact=True).items())
             ]
             result = try_fallback(diagram, result, triples)
         if not result.moves:

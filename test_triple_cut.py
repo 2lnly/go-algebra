@@ -2,9 +2,11 @@
 
 import unittest
 from dataclasses import replace
+from itertools import combinations
 from unittest.mock import patch
 
 from go_algebra import Board, Diagram, adjacency, move_report, permutation, play_once, target_chain
+from go_double_cut import _responses
 from go_formats import export_sgf, verify_bundle
 from go_triple_cut import _separators, triple_cuts
 
@@ -24,6 +26,32 @@ def choices(diagram, opening):
         board.coord(y): {board.coord(z) for z in link}
         for y, link in triple_cuts(diagram).get(board.point(opening), {}).items()
     }
+
+
+def direct_triples(graph, empty, liberties):
+    """Independent oracle on the static graph, using one flood per triple."""
+    for points in combinations(empty, 3):
+        gates = frozenset(points)
+        attached = gates & liberties
+        for _ in range(2):
+            attached |= gates & frozenset().union(*(graph[p] for p in attached))
+        if attached != gates:
+            continue
+        covered = empty & (liberties | frozenset().union(*(graph[p] for p in gates)))
+        unseen = set(graph) - gates
+        eyes = 0
+        while unseen:
+            stack = [unseen.pop()]
+            valid = True
+            while stack:
+                point = stack.pop()
+                valid &= point in covered
+                neighbors = graph[point] & unseen
+                unseen -= neighbors
+                stack.extend(neighbors)
+            eyes += valid
+        if eyes >= 2:
+            yield gates
 
 
 class TripleCut(unittest.TestCase):
@@ -137,11 +165,65 @@ class TripleCut(unittest.TestCase):
         self.assertFalse(choices(replace(diagram, ko=diagram.board.point("B4")), "B4"))
         self.assertFalse(triple_cuts(defend("XXXXXX X....X X....X X....X X....X XXXXXX")))
 
-    def test_large_open_region_is_skipped_before_separator_generation(self):
+    def test_every_connected_three_by_three_shape_against_direct_floods(self):
+        # A surrounding friendly wall supplies all missing grid neighbors.
+        for bits in range(1 << 9):
+            board = Board(3, "".join("." if bits & (1 << i) else "X" for i in range(9)))
+            regions = board.components(".")
+            if len(regions) != 1 or len(regions[0]) < 5:
+                continue
+            region, = regions
+            graph = {p: region.intersection(adjacency(3)[p]) for p in region}
+            for invader in (None, *region):
+                empty = region - {invader}
+                liberties = frozenset(p for p in empty if len(graph[p]) < 4)
+                expected = set(direct_triples(graph, empty, liberties))
+                actual = [frozenset(t) for t in _separators(graph, empty, liberties)]
+                self.assertCountEqual(actual, expected, (bits, invader))
+
+    def test_separated_gates_in_a_large_region(self):
+        # The two broad ends cannot be covered. Three far-apart gates
+        # enclose two eyes in the narrow passage between them.
+        edge = "X" * 15
+        end = "X...XXXXXXX...X"
+        diagram = defend(" ".join([edge, end, end, "X.............X", end, end] + [edge] * 9))
+        self.assertEqual(len(diagram.board.regions("X")[0]), 37)
+        report = move_report(diagram)
+        self.assertEqual(report["status"], "PROVEN_THREE_GATE_MOVE")
+        self.assertCountEqual([m["move"] for m in report["moves"]], ["E12", "L12"])
+        self.assertIn("J12", choices(diagram, "E12")["L12"])
+        self.assertEqual(verify_bundle(report, diagram)["claims_verified"], 2)
+
+    def test_large_open_region_needs_only_nearby_pair_passes(self):
         edge, interior = "X" * 25, "X" + "." * 23 + "X"
         diagram = defend(" ".join([edge] + [interior] * 23 + [edge]))
-        with patch("go_triple_cut._separators", side_effect=AssertionError("Oversized chamber")):
+        passes = 0
+
+        def count(*args):
+            nonlocal passes
+            passes += 1
+            return _responses(*args)
+
+        with patch("go_triple_cut._responses", count):
             self.assertFalse(triple_cuts(diagram))
+        # At most eight neighboring points per vertex, each pair visited once.
+        self.assertLessEqual(passes, 4 * 23**2)
+
+    def test_compact_tables_keep_every_opening(self):
+        from go_triple_cut import verify_triple_cut
+
+        edge, interior = "X" * 21, "X" + "." * 19 + "X"
+        diagram = defend(" ".join([edge, interior] + [edge] * 19))
+        all_options = triple_cuts(diagram)
+        compact = triple_cuts(diagram, compact=True)
+        self.assertGreater(max(map(len, all_options.values())), 8)
+        self.assertEqual(set(compact), set(all_options))
+        for x, rows in compact.items():
+            self.assertLessEqual(len(rows), 8)
+            self.assertTrue(verify_triple_cut(diagram, x, frozenset(rows), tuple(rows.items())))
+            for y, zs in rows.items():
+                self.assertLessEqual(len(zs), 8)
+                self.assertTrue(zs <= all_options[x][y])
 
     def test_static_graph_only_and_no_mutable_cached_maps(self):
         diagram = replace(defend(), forbidden=frozenset({"." * 36}))

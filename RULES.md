@@ -200,9 +200,28 @@ For example, G5 in `three_gates.txt` has the following witness.
 | F4 | C6, F6, G6 |
 
 The verifier checks every listed edge by direct component counting,
-independently of the hypergraph generator. The current generator limits
-this cubic calculation to regions with at most 32 vertices. That limit
-applies only to this rule.
+independently of the hypergraph generator. The generator has no size
+cutoff. It separates two cases.
+
+* If any gates are adjacent or diagonally opposite in a complete unit
+  square, use the first such pair in a fixed order. One low-link pass
+  finds every third point giving enough covered components.
+* Otherwise each gate must already touch the target. Group its neighbors
+  by paths of length two bypassing the gate, taking the transitive
+  closure. The intermediate corners on these paths cannot be other gates.
+  With `k` groups, deletion adds at most `k − 1` components. Add these
+  bounds for the three gates. A sum below one cannot produce two eyes.
+  If there is an invader or more than nine empty non-liberties, at least
+  one component will fail the eye test. Each gate covers at most three
+  new points. In this case the bound must reach two. On a tree of target
+  liberties the sum gives the exact increase, by counting remaining
+  vertices and edges. Else apply the same low-link test as above.
+
+Large regions can have cubically many valid triples. Cache the finish
+sets as bit masks. Retain every qualifying opening but present at most
+eight responses and eight finishes per response. Even a subset suffices
+when it passes the two and three thresholds. For full tables call
+`go_triple_cut.triple_cuts(diagram)` directly.
 
 ### Four gates
 

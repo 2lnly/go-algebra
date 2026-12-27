@@ -1,6 +1,6 @@
 # Go Algebra Lab
 
-Version 0.15.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.16.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 A mathematical Go life/death rule engine with **no move-sequence search,
 neural networks, training data, or learned evaluations**.
@@ -35,6 +35,9 @@ enough to secure two eyes. After the opening, select a response in the
 table. Diamonds show the finishing points for that response. Both later
 plays matter. The solver proves enough choices will remain by counting
 overlapping [sets of three points](RULES.md#three-gates).
+The same calculation finds E12 and L12 in **Long bridge**, a 37-point
+chamber. It has no region size cutoff. To keep large proofs readable,
+the editor and CLI list at most eight choices per level after each opening.
 
 **Square sixteen** has a 4×4 empty chamber. C4 starts inside it.
 Select D4 as a neighbor and B4 as the connection to see five ways
@@ -102,7 +105,7 @@ python3 audit_small.py
 
 GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
 and 3.13 for pushes and pull requests. The project uses only Python's standard
-library. The 70 authored regression cases cover 560 checks under all eight
+library. The 71 authored regression cases cover 568 checks under all eight
 symmetries. They measure performance on these specific positions, including
 expected refusals. They cannot estimate accuracy on arbitrary tsumego.
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.16.0
+
+- Remove the 32-point limit on three-gate life proofs. Bound the number
+  of components a cut can create and skip geometrically impossible sets.
+- Keep every qualifying opening. Limit large response tables in reports
+  to eight choices per level, with complete tables available in Python.
+- Compare every connected 3×3 subset, with and without a single invader,
+  to direct flood counts. Add a 37-point bridge example.
+
 ## 0.15.0
 
 - Prove life from an interior opening, even before joining the target.

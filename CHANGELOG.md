@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.28.0
+
+- Extend the first attack proof to five-wide chambers by reflecting
+  across the two axes. Include a separate proof for the 5×5 square,
+  where the two turns around an obstructed corner share the center.
+- Check the advertised answer to each possible single intrusion for
+  lengths 5 through 23. Test the geometry of the extra connections
+  and the shared-center cases separately.
+
 ## 0.27.0
 
 - Match liberties to cover irregular chambers. Use a 2-SAT implication

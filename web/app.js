@@ -108,9 +108,10 @@ function selectedSector() {
   if (sector) {
     const [r, c] = index(sector.from), [y, x] = index(sector.to);
     for (let i = Math.min(r, y); i <= Math.max(r, y); i++)
-      for (let j = Math.min(c, x); j <= Math.max(c, x); j++) zone.add(coord(i, j));
+      for (let j = Math.min(c, x); j <= Math.max(c, x); j++)
+        if (puzzle.rows[i][j] === ".") zone.add(coord(i, j));
   }
-  return {zone, ...sector || options[0]};
+  return {zone, ...(sector || options[0])};
 }
 
 function draw() {
@@ -392,7 +393,7 @@ function render(message = "") {
   if (defense) why = "The attack can occupy at most one response point. The defender takes a free one. If its row lists finishes, take a free finish on the following turn.";
   if (plan) why = "No first attack blocks every plan. Select the attack to remove unavailable rows, then choose a remaining defense.";
   if (report.eye_pairs) why = "Each pair protects the space inside the chain. Taking one point from each pair guarantees a separate one-point eye and a second protected region.";
-  if (sectors) why = "Four zones cover the outer two layers. Select the zone containing the first attack to see a safe opening on the other side.";
+  if (sectors) why = "Select the zone containing the first attack. Each zone has a safe opening on the other side of the chamber.";
   if (!verified) why = "None of the current rules proves a winning move here. The puzzle may still have a solution.";
   setText("why", why);
   const evidence = [];
@@ -552,6 +553,9 @@ function renderRectangle(grid, boardEdge, intruder) {
   } else if (t >= 5) {
     plan = "If invading stones remain, capture them at " + grid[0][0] +
       ". At least four empty points remain in a line. Take a free internal point to split it into two eyes.";
+  } else if (intruder && h === 5 && t === 4) {
+    plan = "Try a clear strip from " + grid[1][w-1] + " or " + grid[h-2][w-1] +
+      ". If both are disturbed, protect the middle using the coverage argument for five rows.";
   } else if (intruder) {
     plan = "The intruder at " + intruder + " leaves two strips available. Look for a clear one starting at " +
       grid[1][w-1] + " or " + grid[h-1][1] + ". If both are disturbed, use the corner proof.";

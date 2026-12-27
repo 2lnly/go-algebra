@@ -1,6 +1,6 @@
 # Go Algebra Lab
 
-Version 0.27.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.28.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 Find a move to live or kill in Go using geometry, graph theory and
 symmetry. The solver checks each proposed opening on its own.
@@ -87,12 +87,18 @@ In **Blocked ring** just one more enemy stone interrupts the perimeter
 and the solver withholds this proof.
 
 **Even if White plays first**, Black can force life in a clear
-rectangle at least 6×6. In **Open seventeen**, switch the turn to
+rectangle at least 5×5. In **Open seventeen**, switch the turn to
 White. Each of the [four zones](docs/attack-zones.png) covering the outer two layers has a
 safe response. One example is Black C18 for any attack in the box
 from D3 to S2. The red dots show alternative first attacks on the
 original board. [The proof](FIRST_ATTACK.md) also allows a partially
 occupied center, as in **Central cross**.
+
+In **Safe thirty**, the four zones are quadrants formed by reflecting
+across the middle of each axis. **Corner thirty** shows the answer to
+an invasion at E2. Black C7 starts a strip from B7 toward B2.
+The [five-column proof](FIVE_COLUMNS.md) handles the shorter end.
+The [5×5 proof](FIVE_SQUARE.md) also handles the shared center.
 
 **Private eye** is a 20-point invaded rectangle. White C5 leaves all
 five of Black's liberties untouched. It closes off C4, giving White
@@ -182,7 +188,7 @@ python3 audit_rectangles.py
 
 GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
 and 3.13 for pushes and pull requests. The project uses only Python's standard
-library. The 121 authored regression cases cover 968 checks under all eight
+library. The 126 authored regression cases cover 1008 checks under all eight
 symmetries. They measure performance on these specific positions, including
 expected refusals. They cannot estimate accuracy on arbitrary tsumego.
 
@@ -205,9 +211,9 @@ history. Each fills the rest of a square board with friendly stones.
 The audit solves 276 shapes directly and transposes 253 proofs. It
 verifies 4,380 claims against the independently constructed boards.
 The four losses are 1×1, 1×2, 2×1 and 2×2. A separate attacker-first
-check covers **454** rectangles. These include every rectangle with a
-short side of one, two or three, 4×4 and all 324 with both sides
-at least six. Six give a killing move and 448 give a forced defense.
+check covers **491** rectangles. These include every rectangle with a
+short side of one, two or three, 4×4 and all 361 with both sides
+at least five. Six give a killing move and 485 give a forced defense.
 The audit
 checks rule coverage and proof consistency. Its expected outcomes
 come from these same mathematical arguments.

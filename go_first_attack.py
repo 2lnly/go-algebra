@@ -1,8 +1,8 @@
 """A rectangular chamber with an extra opposing turn.
 
-Orient the first disturbance toward the last two rows, away from the
-initial side. Four rotations cover the entire outer band. An attack in
-the center is irrelevant to the ordinary boundary proof. See FIRST_ATTACK.md
+Orient the first disturbance away from the initial side. Four rotations
+cover the outer band in a large rectangle. In a five-wide rectangle we
+reflect along the two axes to cover four quadrants. See FIRST_ATTACK.md
 for the strip and corner arguments. This module operates on coordinates
 and the original board only.
 """
@@ -32,14 +32,16 @@ def _frames(diagram: Diagram):
     # Removing a single point cannot disconnect the two-layer ring.
     # Its empty component still determines all four extreme coordinates.
     for region in board.components("."):
-        if len(region) < 31:
+        if len(region) < 24:
             continue
         top, bottom = min(region) // board.size, max(region) // board.size
         columns = {p % board.size for p in region}
         left, right = min(columns), max(columns)
         h, w = bottom - top + 1, right - left + 1
-        if min(h, w) >= 6:
-            yield (top * board.size + left, bottom * board.size + left, top * board.size + right)
+        if min(h, w) >= 5:
+            start = top * board.size + left
+            end, across = bottom * board.size + left, top * board.size + right
+            yield (start, across, end) if h == 5 and w > h else (start, end, across)
 
 
 def protected(grid: tuple[tuple[int, ...], ...]) -> frozenset[int]:
@@ -57,7 +59,7 @@ def _chamber(diagram: Diagram, frame: Frame):
     except ValueError:
         return None
     h, w = len(grid), len(grid[0])
-    if min(h, w) < 6:
+    if not (min(h, w) >= 6 or (w == 5 and h >= 5)):
         return None
     area = frozenset(p for row in grid for p in row)
     wall = board.boundary(area)
@@ -83,7 +85,7 @@ def reserve(diagram: Diagram) -> Frame | None:
 
 
 def verify_response(diagram: Diagram, move: int, frame: Frame) -> bool:
-    """One intruder must lie in the bottom band, excluding the left corner."""
+    """The intruder must leave two specific starting strips available."""
     if (not diagram.target or diagram.to_play != diagram.board.cells[min(diagram.target)]
             or type(move) is not int or diagram.ko == move):
         return False
@@ -94,8 +96,9 @@ def verify_response(diagram: Diagram, move: int, frame: Frame) -> bool:
     if move != grid[0][1] or len(occupied) != 1:
         return False
     point = next(iter(occupied))
+    zone = grid[2:] if len(grid[0]) == 5 else grid[-2:]
     return (diagram.board.cells[point] != diagram.to_play
-            and point in grid[-2][2:] + grid[-1][2:])
+            and any(point in row[2:] for row in zone))
 
 
 def responses(diagram: Diagram) -> dict[int, Frame]:
@@ -113,10 +116,23 @@ def sectors(diagram: Diagram, frame: Frame) -> list[dict]:
     """Describe four disjoint rectangles using two corners each."""
     board = diagram.board
     result = []
-    for direction in rotations(frame):
+    base = rows(board, frame)
+    h, w = len(base), len(base[0])
+    if w == 5:
+        # Split into halves. For odd lengths assign the middle line to
+        # the lower or right half, fixing the tie deterministically.
+        origin, end, across = frame
+        far = end + across - origin
+        zones = ((frame, h // 2, w // 2),
+                 ((across, far, origin), h // 2, w - w // 2),
+                 ((far, across, end), h - h // 2, w - w // 2),
+                 ((end, origin, far), h - h // 2, w // 2))
+    else:
+        zones = tuple((f, -2, 2) for f in rotations(frame))
+    for direction, r, c in zones:
         grid = rows(board, direction)
         result.append({
-            "from": board.coord(grid[-2][2]),
+            "from": board.coord(grid[r][c]),
             "to": board.coord(grid[-1][-1]),
             "response": board.coord(grid[0][1]),
             "frame": [board.coord(p) for p in direction],

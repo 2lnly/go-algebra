@@ -109,7 +109,9 @@ def preview(diagram: Diagram, proof: dict) -> dict:
         result["required"] = [board.coord(p) for p in sorted(required_points(grid))]
         result["board_edge"] = ends_at_edge(board, grid)
         if proof["rule"] == "rectangle-response":
-            result["intruder"] = next(p for p in result["required"] if board.cells[board.point(p)] != ".")
+            from go_first_attack import protected
+
+            result["intruder"] = board.coord(next(p for p in protected(grid) if board.cells[p] != "."))
     if proof["rule"] == "private-eye":
         from go_enclosure import reachable
 

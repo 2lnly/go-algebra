@@ -1,5 +1,15 @@
 # Life after one invasion in a rectangle
 
+For chambers five points wide use the
+[five-column argument](FIVE_COLUMNS.md) or the [5×5 case](FIVE_SQUARE.md).
+These require a different way to choose the opening. Divide each axis
+into halves, assigning an odd middle line to the second half. Reflect
+the chamber so the chosen quadrant is in the lower right. The attack
+then has row and column at least 3. Open at (1,2) in this orientation.
+For example, in [Corner thirty](examples/corner_thirty.txt) the
+intruder at E2 leaves Black the opening C7. The larger rectangles
+below use rotations instead.
+
 Try [Safe square](examples/safe_square.txt) with White to attack.
 For example, G2 is in the zone with corners D3 and G2. Black can
 defend at C7 and work down the left side from B7 to B2. Rotating

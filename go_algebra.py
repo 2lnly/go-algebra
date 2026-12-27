@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
-VERSION = "0.13.0"
+VERSION = "0.14.0"
 MIAI_RULES = frozenset({"miai-connect", "miai-split", "miai-separator"})
 
 
@@ -666,6 +666,12 @@ def verify_move_proof(diagram: Diagram, proof: MoveProof) -> bool:
                 )
             if proof.rule == "shared-liberties":
                 return proof.eyespace == target.liberties and proof.move in wall_points(diagram, target, proof.support)
+            if proof.rule == "sweep-race":
+                from go_sweep_race import race_sweep
+
+                area, openings = race_sweep(diagram)
+                return (proof.eyespace == area and proof.move in openings
+                        and proof.life is None and proof.support is None)
             if proof.rule == "sweep-wall":
                 from go_enclosure import enclosure, sweep_points
 
@@ -730,6 +736,7 @@ def verify_move_proof(diagram: Diagram, proof: MoveProof) -> bool:
 
 
 CAPTURE_REASONS = {
+    "swept-race": "Each surrounding chain has more outside liberties than there are open points to close, even with the defender moving first.",
     "paired-wall": "The wall has two distinct ways to reach each interior point. The pairs are disjoint, so the defender can threaten only one at a time.",
     "swept-wall": "The independent wall can reach every escape route. After the wall advances, at most two adjacent points can remain.",
     "small-chamber": "The target has at most two adjacent points. Filling one leaves at most one liberty, and the opponent can force capture even after a pass.",
@@ -766,6 +773,12 @@ def capture_rule(diagram: Diagram, area: frozenset[int], support: Certificate | 
         zone = enclosure(attacker, support)
         if zone and zone.area == area and small(board, zone.inside):
             return "swept-wall"
+    if support is None:
+        from go_sweep_race import race_sweep
+
+        exposed, ports = race_sweep(diagram, defender_first=True)
+        if ports and area == exposed:
+            return "swept-race"
     if len(area) > 5 or not sealed_chamber(attacker, area, support):
         return None
     if support is not None and (any(r & area for r in support.regions)
@@ -813,6 +826,11 @@ def forced_capture(diagram: Diagram, target: Chain) -> CaptureProof | None:
             pairs = assign(board, zone, None)
             if pairs and capture_rule(diagram, zone.area, wall, pairs) == "paired-wall":
                 return CaptureProof("paired-wall", zone.area, wall, pairs)
+    from go_sweep_race import race_sweep
+
+    area, ports = race_sweep(diagram, defender_first=True)
+    if ports:
+        return CaptureProof("swept-race", area, None)
     return None
 
 
@@ -894,6 +912,11 @@ def find_moves(diagram: Diagram) -> Recommendation:
                           pairs=assign(board, zone, p))
                 for p in sorted(pair_candidates(board, zone.inside, zone.ports) - sweeps)
             )
+        if not candidates:
+            from go_sweep_race import race_sweep
+
+            area, openings = race_sweep(diagram)
+            candidates.extend(MoveProof("sweep-race", p, goal, area) for p in sorted(openings))
         if not candidates:
             candidates.extend(MoveProof("anchor-wall", p, goal) for p in sorted(anchor_candidates(diagram, target)))
     result = check_candidates(diagram, goal, candidates)
@@ -990,6 +1013,7 @@ def check_candidates(diagram: Diagram, goal: str, candidates: list[MoveProof]) -
 
 
 RULE_REASONS = {
+    "sweep-race": "Extend the wall here, then fill vacant points touching it. The outside liberties keep every wall standing through capture.",
     "three-gates": "Two more friendly plays secure life. At your next turn choose a free response. On the following turn take a free finish from that response's row. At most two finishes can be blocked.",
     "pair-wall": "Keep one point of each pair for the wall. If the defender occupies one end of a fresh pair, take its mate. Otherwise secure any untouched pair, then fill the remaining space from the wall.",
     "miai-separator": "This point and any listed response enclose two protected regions. After the opponent plays, take one listed point that remains empty. The rest of the space can stay open.",
@@ -1014,8 +1038,19 @@ RULE_REASONS = {
 }
 
 
+def sweep_margin(diagram: Diagram, area: frozenset[int]) -> str:
+    target = target_chain(diagram)
+    boundary = diagram.board.boundary(target.stones | area)
+    weakest = min(len(c.liberties - area) for c in diagram.board.chains() if c.stones & boundary)
+    budget = len(area) - (diagram.to_play != target.color)
+    return (f" The weakest wall has {weakest} outside liberties. "
+            f"The defender has at most {budget} turns before capture.")
+
+
 def explain_move(diagram: Diagram, proof: MoveProof) -> str:
     explanation = RULE_REASONS[proof.rule]
+    if proof.rule == "sweep-race":
+        return explanation + sweep_margin(diagram, proof.eyespace)
     if proof.rule in {"anchor-wall", "sweep-wall"}:
         return explanation + f" The enclosure covers {len(proof.eyespace)} open points."
     if proof.rule not in {"cover-nakade", "liberty-race"}:
@@ -1080,7 +1115,9 @@ def move_report(diagram: Diagram, recommendation: Recommendation | None = None) 
             "support": certificate_json(capture.support),
             **pairs_json(capture.pairs),
         } if capture is not None else None,
-        "capture_reason": CAPTURE_REASONS[capture.rule] if capture else None,
+        "capture_reason": (CAPTURE_REASONS[capture.rule] + (
+            sweep_margin(diagram, capture.area) if capture.rule == "swept-race" else ""
+        )) if capture else None,
         "life_certificate_now": certificate_json(certify_life(board, board.cells[min(diagram.target)])[0])
             if recommendation.status == "TARGET_ALREADY_ALIVE" else None,
         "method": "Graph rules and single-move certificate checks; no move-sequence search",

@@ -23,6 +23,7 @@ const rules = {
   "liberty-race": "Count the outside liberties",
   "shared-liberties": "Close the exits",
   "sweep-wall": "Advance the living wall",
+  "sweep-race": "Win the outside liberty race",
   "anchor-wall": "Make eyes inside the enclosure",
   "pair-wall": "Secure one point per pair",
 };
@@ -85,7 +86,7 @@ function draw() {
   if (!pairs?.[pairPoint]) pairPoint = null;
   if (!pocketMap || !pocketMap[pocket]) pocket = null;
   const eyes = new Set((pocket ? pocketMap[pocket] : view?.eyes)?.flat());
-  const sweep = new Set(view && ["sweep-wall", "anchor-wall"].includes(report.moves[choice].rule)
+  const sweep = new Set(view && ["sweep-wall", "anchor-wall", "sweep-race"].includes(report.moves[choice].rule)
     ? report.moves[choice].eyespace : []);
   const responses = new Set(view && (report.status === "PROVEN_MIAI_MOVE" || finishMap) ? report.moves[choice].eyespace : []);
   const active = document.activeElement;

@@ -495,6 +495,35 @@ In `staircase.txt`, H9 covers H8 directly. White can still reach E5
 using E6 or D5 and B2 using B3 or A2. In `staircase_gate.txt`, the
 missing G8 route makes H9 the only opening certified by this rule.
 
+### Counting outside liberties during a sweep
+
+Let `A` contain all empty components touching the target and let
+`n = |A|`. The full boundary of the target together with `A` must
+consist of opposing stones. Count liberties **outside** `A` separately
+for each of their chains, including those touching only the target.
+Require a port and the same history guard on all of `A` as above.
+
+With the attacker first, `sweep-race` requires each count to exceed
+`n − 1`. The opening extends a wall at a port. Add its neighbors in
+`A` to the original ports. The remaining interior must consist of at
+most two adjacent points. With the defender first, `swept-race` requires
+each count to exceed `n` and the same small interior **before** any
+extension. The current player's ko restriction applies to that turn only.
+
+Suppose no wall has yet fallen. A play on a vacant port joins a wall,
+so each port costs at most one attack. Captures of detached defenders
+can reopen a port only if the attacker has yet to occupy it. The
+adjacent-pair argument above costs at most two attacks, even if the
+second takes back the first point. Thus capture takes at most `n`
+attacks. Prior to that capture, the defender can play at most `n − 1`
+times when second, or `n` when first. Each such play can consume at
+most one original outside liberty of any one chain. This rules out a
+first wall capture throughout the argument.
+
+Each nonfinal attack occupies a point never previously attacked. A
+final retake removes the marked target, present throughout. Neither
+can repeat a board from this strategy.
+
 ## When the defender plays first
 
 `FORCED_CAPTURE` claims that the opponent can force capture even when

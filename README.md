@@ -1,6 +1,6 @@
 # Go Algebra Lab
 
-Version 0.13.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.14.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 A mathematical Go life/death rule engine with **no move-sequence search,
 neural networks, training data, or learned evaluations**.
@@ -35,6 +35,12 @@ enough to secure two eyes. After the opening, select a response in the
 table. Diamonds show the finishing points for that response. Both later
 plays matter. The solver proves enough choices will remain by counting
 overlapping [sets of three points](RULES.md#three-gates).
+
+In **Race gate** both players want F8. White can seal a 16-point space
+before Black can exhaust the surrounding chain's outside liberties.
+Switch to Black and F8 immediately splits the space into two eyes.
+**Corridor** shows the [counting argument](RULES.md#counting-outside-liberties-during-a-sweep)
+with two separate walls and eight points to close.
 
 ## Run it
 
@@ -90,7 +96,7 @@ python3 audit_small.py
 
 GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
 and 3.13 for pushes and pull requests. The project uses only Python's standard
-library. The 62 authored regression cases cover 496 checks under all eight
+library. The 68 authored regression cases cover 544 checks under all eight
 symmetries. They measure performance on these specific positions, including
 expected refusals. They cannot estimate accuracy on arbitrary tsumego.
 
@@ -104,7 +110,7 @@ counts include diagrams without a reconstructed legal game history.
 | Size | All grids | Valid setups | Marked inputs | Distinct up to symmetry and color | Unresolved inputs |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 2×2 | 81 | 57 | 176 | 16 | 16 |
-| 3×3 | 19,683 | 12,675 | 78,244 | 5,216 | 46,288 |
+| 3×3 | 19,683 | 12,675 | 78,244 | 5,216 | 45,952 |
 
 The audit checks every submitted proof and compares the solver's results
 across each orbit. It also counts orbits independently by Burnside's lemma
@@ -164,6 +170,7 @@ rejects zero-liberty chains but does not reconstruct a legal move history.
 | Liberty race | A vital point of a supported chamber shape | Every outside chain has enough liberties to outlast the capture bound. |
 | Shared liberties | A target liberty touching a living attacker | An independently secure wall seals all exits and leaves at most one small internal eye. |
 | Advance a wall | A point adjoining certified stones | The entire reachable space can be closed except for at most two adjacent points. |
+| Win a race along the wall | An extension closing a large enclosure | Outside liberties outlast the maximum number of defending turns. |
 | Establish a wall | A move making the attacking chain pass-alive | The attacking wall can close the target's enclosure without filling its own eyes. |
 | Paired routes | An extension leaving two disjoint routes to every uncovered point | A bipartite matching certifies the routes and the verifier checks the assignments directly. |
 

@@ -1,6 +1,12 @@
 {
   "description": "Authored structural regressions, not a representative tsumego strength benchmark.",
   "cases": [
+    {"id":"race-gate","file":"examples/race_gate.txt","target":"D9","turn":"O","status":"PROVEN_KILL_MOVE","moves":["F8"]},
+    {"id":"race-gate-defense","file":"examples/race_gate.txt","target":"D9","turn":"X","status":"PROVEN_LIVE_MOVE","moves":["F8"]},
+    {"id":"corridor","file":"examples/corridor.txt","target":"E6","turn":"O","status":"PROVEN_KILL_MOVE","moves":["A6","B6","C6","D6","F6","G6","H6","J6"]},
+    {"id":"corridor-defense","file":"examples/corridor.txt","target":"E6","turn":"X","status":"FORCED_CAPTURE","moves":[]},
+    {"id":"race-pair","file":"examples/race_pair.txt","target":"C7","turn":"O","status":"PROVEN_KILL_MOVE","moves":["F9","G9","C8","D8","E8","H8","J8","D7","E7","F7","G7","H7","J7"]},
+    {"id":"race-pair-defense","file":"examples/race_pair.txt","target":"C7","turn":"X","status":"FORCED_CAPTURE","moves":[]},
     {"id":"rectangle-twelve","file":"examples/rectangle_twelve.txt","target":"A6","turn":"X","status":"PROVEN_THREE_GATE_MOVE","moves":["C5","D5","B4","E4","C3","D3"]},
     {"id":"three-gates","file":"examples/three_gates.txt","target":"A8","turn":"X","status":"PROVEN_THREE_GATE_MOVE","moves":["C6","G6","G5","C4","F4"]},
     {"id":"joined-squares","file":"examples/joined_squares.txt","target":"A9","turn":"X","status":"PROVEN_THREE_GATE_MOVE","moves":["E7"]},

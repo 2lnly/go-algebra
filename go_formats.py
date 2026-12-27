@@ -162,7 +162,7 @@ def _validate_witness_fields(diagram: Diagram, proof: MoveProof) -> None:
     support = proof.support
     if support is None:
         return
-    if proof.rule in {"last-liberty", "join-chains", "capture-to-live", "split-eyespace", "extend-eye", "liberty-race"}:
+    if proof.rule in {"last-liberty", "join-chains", "capture-to-live", "split-eyespace", "extend-eye", "liberty-race", "sweep-race"}:
         raise ValueError(f"The {proof.rule} rule has no pre-move support witness.")
     # v1 writes an empty certificate when the sealed chamber has no outside
     # stones to protect. The rule checker below still enforces any required wall.

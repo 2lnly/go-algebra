@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.0
+
+- Bound the number of turns available to attack each surrounding chain.
+  Compare the weakest wall's outside liberties with that bound. Allow
+  an extra turn for the defender when moving first.
+- Add six cases including an enclosure where both sides want F8. The
+  exhaustive 3×3 audit resolves 336 additional marked positions.
+
 ## 0.13.0
 
 - Prove life by unordered three-point separators. The distinct

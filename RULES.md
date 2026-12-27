@@ -204,6 +204,42 @@ independently of the hypergraph generator. The current generator limits
 this cubic calculation to regions with at most 32 vertices. That limit
 applies only to this rule.
 
+### Four gates
+
+In an empty region bounded only by the target chain, a defender can
+start away from the wall. The following conditions on the initial graph
+suffice for a `four-gates` certificate.
+
+1. The opening `x` has at least two candidate neighbors `y`.
+2. For each pair `{x,y}`, at least three anchors `a` touch both the
+   pair and the target. Each anchor is a liberty of both.
+3. Each such triple has at least four finishes `z` touching the
+   target or triple. Removing the four distinct points from the
+   region leaves at least two components whose every point touches
+   the enlarged target. Other components can remain open.
+
+As before the opening is checked directly, and no later choice can
+have held a friendly stone in the supplied history. An opponent has
+one play between consecutive friendly turns. After `x` at least two
+neighboring points are free, protecting the opening. The target has at
+least three anchor liberties. One opposing move cannot take either
+chain and leaves a free choice of neighbor.
+
+Take any such neighbor. At least two of its anchors are still free,
+so neither the pair nor the target can fall on the next enemy turn.
+Take a free anchor to connect them. At most two of the four finishes
+have been occupied. The two or more remaining liberties protect the
+joined chain. One further enemy play leaves a finish available. As in
+the three-gate proof, a fully occupied pocket is captured at closure
+and both protected components become vital regions. Each friendly turn
+adds a new friendly stone, excluding repetition within the strategy.
+
+In `square_sixteen.txt`, C4 has neighbors D4 and C3. With D4 the
+anchors are C5, D5, B4 and E4. Choosing B4 gives five finishes,
+C5, D5, E5, E4 and E3. The verifier floods the original graph for each
+submitted set of four. The generator uses one low-link pass per
+adjacent pair and anchor, at most quadratic work in the region size.
+
 ## Immediate capture
 
 For `last-liberty` the attacker plays the only point in `L(T)`. The verifier

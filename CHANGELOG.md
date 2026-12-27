@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.15.0
+
+- Prove life from an interior opening, even before joining the target.
+  The new `PROVEN_FOUR_GATE_MOVE` status requires three further plays.
+- Add a 4×4 square and a 3×5 rectangle. Show the neighbor, anchor and
+  finish options in the editor and include them in exported proofs.
+- Check all four-point separators by independent component counts.
+
 ## 0.14.0
 
 - Bound the number of turns available to attack each surrounding chain.

@@ -83,7 +83,10 @@ select { max-width: 100%; padding: 6px; background: none; font: bold 25px Georgi
 #pairs, #gate-rows { display: grid; gap: 5px; margin-top: 8px }
 :is(#pairs, #gate-rows) button { border-color: var(--line); background-color: white; justify-content: space-between; text-align: right }
 :is(#pairs, #gate-rows) button[aria-pressed=true] { border-color: var(--green); background-color: var(--soft) }
-#responses { flex-wrap: wrap; width: fit-content }
+#responses, #neighbors { flex-wrap: wrap; width: fit-content }
+#neighbors { margin-top: 8px }
+#gate-rows button { gap: 14px }
+.mark.neighbor { width: 52%; height: 52%; border: 3px solid #195494; border-radius: 50%; background: #f3fbffba }
 #pocket-label { font-size: 13px; margin-top: 7px }
 .mark.removed { background: var(--accent); clip-path: polygon(12% 0,50% 38%,88% 0,100% 12%,62% 50%,100% 88%,88% 100%,50% 62%,12% 100%,0 88%,38% 50%,0 12%) }
 @media (hover: hover) { .point:hover:enabled { box-shadow: inset 0 0 0 2px var(--green) } }

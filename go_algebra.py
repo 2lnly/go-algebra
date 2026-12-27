@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
-VERSION = "0.14.0"
+VERSION = "0.15.0"
 MIAI_RULES = frozenset({"miai-connect", "miai-split", "miai-separator"})
 
 
@@ -380,6 +380,7 @@ def cut_vertices(board: Board, region: frozenset[int]) -> frozenset[int]:
 
 
 Assignments = tuple[tuple[int, frozenset[int]], ...]
+AnchorPlans = tuple[tuple[int, Assignments], ...]
 
 
 @dataclass(frozen=True)
@@ -392,6 +393,7 @@ class MoveProof:
     support: Certificate | None = None
     pairs: Assignments = ()
     finishes: Assignments = ()
+    anchors: AnchorPlans = ()
 
 
 @dataclass(frozen=True)
@@ -437,6 +439,8 @@ def transform_move_proof(proof: MoveProof, size: int, symmetry: int) -> MoveProo
         support=transform_certificate(proof.support, size, symmetry),
         pairs=transform_assignments(proof.pairs, mapping),
         finishes=transform_assignments(proof.finishes, mapping),
+        anchors=tuple(sorted((mapping[y], transform_assignments(rows, mapping))
+                             for y, rows in proof.anchors)),
     )
 
 
@@ -643,7 +647,14 @@ def verify_move_proof(diagram: Diagram, proof: MoveProof) -> bool:
             return False
         if proof.finishes and proof.rule != "three-gates":
             return False
+        if proof.anchors and proof.rule != "four-gates":
+            return False
         after = play_once(diagram, proof.move)
+        if proof.rule == "four-gates":
+            from go_four_cut import verify_four_cut
+
+            return (proof.goal == "live" and proof.life is None and proof.support is None
+                    and verify_four_cut(diagram, proof.move, proof.eyespace, proof.anchors))
         if proof.rule == "three-gates":
             from go_triple_cut import verify_triple_cut
 
@@ -944,6 +955,16 @@ def find_moves(diagram: Diagram) -> Recommendation:
                 for p, options in sorted(triple_cuts(diagram).items())
             ]
             result = try_fallback(diagram, result, triples)
+        if not result.moves:
+            from go_four_cut import four_cuts
+
+            quads = [
+                MoveProof("four-gates", p, goal, frozenset(mates),
+                          anchors=tuple((y, tuple(sorted(rows.items())))
+                                        for y, rows in sorted(mates.items())))
+                for p, mates in sorted(four_cuts(diagram).items())
+            ]
+            result = try_fallback(diagram, result, quads)
     return result
 
 
@@ -978,7 +999,7 @@ def check_candidates(diagram: Diagram, goal: str, candidates: list[MoveProof]) -
 
                 area, certificate = anchor_certificate(diagram, after)
                 candidate = replace(candidate, eyespace=area, life=certificate)
-            elif goal == "live" and candidate.rule not in {"miai-separator", "three-gates"}:
+            elif goal == "live" and candidate.rule not in {"miai-separator", "three-gates", "four-gates"}:
                 life, _ = certify_life(after, target.color)
                 candidate = MoveProof(
                     candidate.rule, candidate.move, candidate.goal,
@@ -1000,6 +1021,8 @@ def check_candidates(diagram: Diagram, goal: str, candidates: list[MoveProof]) -
         status = "PROVEN_MIAI_MOVE"
     if accepted and accepted[0].rule == "three-gates":
         status = "PROVEN_THREE_GATE_MOVE"
+    if accepted and accepted[0].rule == "four-gates":
+        status = "PROVEN_FOUR_GATE_MOVE"
     notes = []
     if not accepted:
         notes.append("No implemented structural rule produced a verified winning move.")
@@ -1013,6 +1036,7 @@ def check_candidates(diagram: Diagram, goal: str, candidates: list[MoveProof]) -
 
 
 RULE_REASONS = {
+    "four-gates": "Three more friendly plays secure life. Take an empty neighbor, connect the pair to the target at a listed anchor, then take a free finish from that row.",
     "sweep-race": "Extend the wall here, then fill vacant points touching it. The outside liberties keep every wall standing through capture.",
     "three-gates": "Two more friendly plays secure life. At your next turn choose a free response. On the following turn take a free finish from that response's row. At most two finishes can be blocked.",
     "pair-wall": "Keep one point of each pair for the wall. If the defender occupies one end of a fresh pair, take its mate. Otherwise secure any untouched pair, then fill the remaining space from the wall.",
@@ -1140,6 +1164,8 @@ def move_report(diagram: Diagram, recommendation: Recommendation | None = None) 
                 **pairs_json(proof.pairs),
                 **({"finishes": {board.coord(p): coordinates(group) for p, group in proof.finishes}}
                    if proof.finishes else {}),
+                **({"anchors": {board.coord(y): {board.coord(a): coordinates(zs) for a, zs in rows}
+                                for y, rows in proof.anchors}} if proof.anchors else {}),
             }
             for proof in recommendation.moves
         ],
@@ -1165,6 +1191,9 @@ def print_moves(diagram: Diagram, report: dict | None = None) -> None:
             print(f"    To reach {point}, use {' or '.join(pair)}.")
         for point, finishes in proof.get("finishes", {}).items():
             print(f"    Respond at {point}, then finish at {' or '.join(finishes)}.")
+        for neighbor, anchors in proof.get("anchors", {}).items():
+            for anchor, finishes in anchors.items():
+                print(f"    After {neighbor}, connect at {anchor}, then finish at {' or '.join(finishes)}.")
         if proof["rule"] in MIAI_RULES:
             print("    Response points · " + ", ".join(proof["eyespace"]))
     for reason in report["rejected_candidates"]:

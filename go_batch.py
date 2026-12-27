@@ -159,6 +159,9 @@ def print_batch(batch: dict) -> None:
             if proof.get("finishes"):
                 options = [f"{y} → {'/'.join(zs)}" for y, zs in proof["finishes"].items()]
                 label += " (" + ", ".join(options) + ")"
+            for y, anchors in proof.get("anchors", {}).items():
+                options = [f"{a} → {'/'.join(zs)}" for a, zs in anchors.items()]
+                label += f" (after {y}, " + ", ".join(options) + ")"
             labels.append(label)
         source = f"  [from {item['reused_from']}]" if "reused_from" in item else ""
         print(f"{item['file']}  {report['to_play']}  {report['status']}  {', '.join(labels)}{source}".rstrip())

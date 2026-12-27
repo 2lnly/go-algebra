@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from go_algebra import (
-    VERSION, Assignments, Board, Certificate, Diagram, MoveProof, MIAI_RULES, RULE_REASONS,
+    VERSION, AnchorPlans, Assignments, Board, Certificate, Diagram, MoveProof, MIAI_RULES, RULE_REASONS,
     capture_rule, play_once, verify_certificate, verify_move_proof,
 )
 
@@ -100,6 +100,13 @@ def assignments_from_json(board: Board, value: object) -> Assignments:
             raise ValueError("Duplicate point in assignment.")
         assignments[point] = points_from_json(board, neighbors)
     return tuple(sorted(assignments.items()))
+
+
+def anchors_from_json(board: Board, value: object) -> AnchorPlans:
+    if not isinstance(value, dict) or not 2 <= len(value) <= 4:
+        raise ValueError("Expected two to four neighbors with their anchor options.")
+    return tuple(sorted((point_from_json(board, y), assignments_from_json(board, rows))
+                        for y, rows in value.items()))
 
 
 def position_from_json(value: object) -> Diagram:
@@ -227,7 +234,8 @@ def verify_bundle(bundle: object, expected: Diagram | None = None) -> dict:
         return {"valid": True, "claims_verified": 1, "message": "Verified the target's current life certificate."}
     miai = status == "PROVEN_MIAI_MOVE" and goal == "live"
     triple = status == "PROVEN_THREE_GATE_MOVE" and goal == "live"
-    if (not miai and not triple and status != f"PROVEN_{goal.upper()}_MOVE") or not moves:
+    four = status == "PROVEN_FOUR_GATE_MOVE" and goal == "live"
+    if (not (miai or triple or four) and status != f"PROVEN_{goal.upper()}_MOVE") or not moves:
         raise ValueError("Winning status requires at least one matching move proof.")
     seen = set()
     for value in moves:
@@ -237,11 +245,15 @@ def verify_bundle(bundle: object, expected: Diagram | None = None) -> dict:
             raise ValueError("Miai requires a distinct status and a matching response proof.")
         if triple != (value["rule"] == "three-gates"):
             raise ValueError("Three gates requires its own status and matching proof.")
+        if four != (value["rule"] == "four-gates"):
+            raise ValueError("Four gates requires its own status and matching proof.")
         allowed = {"move", "rule", "reason", "eyespace", "life_certificate_after_move", "support_certificate_before_move"}
         if value["rule"] == "pair-wall":
             allowed.add("pairs")
         if triple:
             allowed.add("finishes")
+        if four:
+            allowed.add("anchors")
         if set(value) - allowed:
             raise ValueError("Unknown field in move proof.")
         point = point_from_json(board, value.get("move"))
@@ -253,7 +265,8 @@ def verify_bundle(bundle: object, expected: Diagram | None = None) -> dict:
             certificate_from_json(board, value.get("life_certificate_after_move")),
             certificate_from_json(board, value.get("support_certificate_before_move")),
             pairs=assignments_from_json(board, value.get("pairs")) if value["rule"] == "pair-wall" else (),
-            finishes=assignments_from_json(board, value.get("finishes")) if triple else ())
+            finishes=assignments_from_json(board, value.get("finishes")) if triple else (),
+            anchors=anchors_from_json(board, value.get("anchors")) if four else ())
         _validate_witness_fields(diagram, proof)
         if not verify_move_proof(diagram, proof):
             raise ValueError(f"Move {board.coord(point)} failed certificate verification.")
@@ -574,10 +587,13 @@ def export_sgf(diagram: Diagram, report: dict) -> str:
         comment = move["rule"] + " · " + move["reason"]
         comment += pair_instructions(move)
         marks = ""
-        if move["rule"] in MIAI_RULES or move["rule"] == "three-gates":
+        if move["rule"] in MIAI_RULES or move["rule"] in {"three-gates", "four-gates"}:
             comment += " Response points · " + ", ".join(move["eyespace"])
             marks = "SQ" + "".join(f"[{coord(board.point(p))}]" for p in move["eyespace"])
         for y, options in move.get("finishes", {}).items():
             comment += f" After {y}, finish at {' or '.join(options)}."
+        for y, anchors in move.get("anchors", {}).items():
+            for a, options in anchors.items():
+                comment += f" After {y}, connect at {a}, then finish at {' or '.join(options)}."
         variants.append(f"(;{color}[{point}]{marks}C[{escape(comment)}])")
     return "(;" + properties + "".join(variants) + ")\n"

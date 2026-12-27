@@ -8,6 +8,7 @@ const rules = {
   "miai-split": "Two ways to make eyes",
   "miai-separator": "Seal two smaller pockets",
   "three-gates": "Three gates protect two eyes",
+  "four-gates": "Connect the pair and make two eyes",
   "split-eyespace": "Split the eyespace",
   "connect-to-life": "Connect to a living chain",
   "extend-eye": "Extend the eye",
@@ -32,6 +33,7 @@ let dialogSession = 0;
 let pocket = null;
 let pairPoint = null;
 let gate = null;
+let neighbor = null;
 const undo = [];
 
 async function request(path, data) {
@@ -79,7 +81,9 @@ function draw() {
   const rows = view?.rows || puzzle.rows;
   const n = rows.length;
   const pocketMap = view?.pockets;
-  const finishMap = view && report.moves[choice].finishes;
+  const anchors = view && report.moves[choice].anchors;
+  if (!anchors?.[neighbor]) neighbor = null;
+  const finishMap = view && (neighbor ? anchors[neighbor] : report.moves[choice].finishes);
   if (!finishMap?.[gate]) gate = null;
   const finishes = new Set(gate ? finishMap[gate] : []);
   const pairs = report?.moves[choice]?.pairs || report?.capture_certificate?.pairs;
@@ -88,7 +92,8 @@ function draw() {
   const eyes = new Set((pocket ? pocketMap[pocket] : view?.eyes)?.flat());
   const sweep = new Set(view && ["sweep-wall", "anchor-wall", "sweep-race"].includes(report.moves[choice].rule)
     ? report.moves[choice].eyespace : []);
-  const responses = new Set(view && (report.status === "PROVEN_MIAI_MOVE" || finishMap) ? report.moves[choice].eyespace : []);
+  const responses = new Set(anchors ? Object.keys(neighbor ? finishMap : anchors)
+    : view && (report.status === "PROVEN_MIAI_MOVE" || finishMap) ? report.moves[choice].eyespace : []);
   const active = document.activeElement;
   const focus = active?.classList.contains("point") ? active.dataset.coord : null;
   board.style.setProperty("--n", n);
@@ -112,7 +117,8 @@ function draw() {
     button.dataset.coord = name;
     if (cell !== ".") button.append(node("span", "", "stone " + cell));
     let mark = "";
-    if (name === pocket || name === gate) mark = "selected-response";
+    if (name === neighbor) mark = "neighbor";
+    else if (name === pocket || name === gate) mark = "selected-response";
     else if (finishes.has(name)) mark = "finish";
     else if (name === pairPoint) mark = "enclosure";
     else if (pairPoint && pairs[pairPoint].includes(name)) mark = "response";
@@ -159,7 +165,8 @@ function draw() {
   else if (eyes.size) changes.push("Green dots show vital regions.");
   if (sweep.size) changes.push("Rings mark the area to close.");
   if (pairPoint) changes.push("Blue squares show two routes to the ring at " + pairPoint + ".");
-  if (gate) changes.push("Blue marks the selected response. Diamonds show its finishing points.");
+  if (neighbor) changes.push("The blue ring marks neighbor " + neighbor + ".");
+  if (gate) changes.push("The blue square marks " + gate + ". Diamonds show its finishing points.");
   if (responses.size && !pocket && !gate) changes.push("Blue squares show safe replies.");
   if (view?.captured.some(name => !responses.has(name))) changes.push("Crosses show captures.");
   setText("hint", preview ? "One-move preview. " + changes.join(" ") + " Click to return." :
@@ -174,6 +181,7 @@ function render(message = "") {
   const lost = report?.status === "FORCED_CAPTURE";
   const miai = report?.status === "PROVEN_MIAI_MOVE";
   const triple = report?.status === "PROVEN_THREE_GATE_MOVE";
+  const four = report?.status === "PROVEN_FOUR_GATE_MOVE";
   const verified = Boolean(move || alive || lost);
   const turn = color[puzzle.turn];
   const verb = report?.goal === "live" ? "live" : "kill";
@@ -182,7 +190,8 @@ function render(message = "") {
       " chain at " + puzzle.target + " · " + count + (count === 1 ? " stone" : " stones") : "";
   const hasTarget = Boolean(puzzle.target);
   $("status").classList.toggle("pending", !verified);
-  setText("status", triple ? turn + " to live · Two replies needed" : lost ? "Forced capture" : miai ? turn + " to live · Reply needed" : move ? turn + " to " + verb : alive ? "Life certified" :
+  setText("status", four ? turn + " to live · Three replies needed" :
+    triple ? turn + " to live · Two replies needed" : lost ? "Forced capture" : miai ? turn + " to live · Reply needed" : move ? turn + " to " + verb : alive ? "Life certified" :
     report ? "Unresolved" : message ? "Check position" : "Board setup");
   setText("headline", move ? "Play " + move.move : alive ? "Already alive" : lost ? "No saving move" :
     report ? "No proof yet" : message ? "Invalid setup" : hasTarget ? "Checking…" : "Select a target");
@@ -195,6 +204,7 @@ function render(message = "") {
       pocket = null;
       pairPoint = null;
       gate = null;
+      neighbor = null;
       choice = i;
       render();
       $("choices").children[i].focus({preventScroll:true});
@@ -205,9 +215,29 @@ function render(message = "") {
   $("preview").textContent = preview ? "Show original position" : "Preview " + move?.move + " on board";
   $("reason").hidden = !report;
   $("pocket-map").hidden = !view?.pockets;
-  $("gate-map").hidden = !move?.finishes;
+  $("gate-map").hidden = !move?.finishes && !four;
+  setText("gate-title", four ? "Neighbor, anchor and finish" : "Response and finish");
+  setText("gate-instructions", four
+    ? "Select a neighbor to see its anchors. Select an anchor to highlight its finishes."
+    : "Choose an empty response on your next turn. On the turn after that, use an empty finish from the same row.");
+  $("neighbors").hidden = !four;
+  $("neighbors").replaceChildren();
+  if (four) for (const y of move.eyespace) {
+    const b = node("button", y);
+    b.dataset.neighbor = y;
+    press(b, neighbor === y);
+    b.onclick = () => {
+      preview = true;
+      neighbor = y === neighbor ? null : y;
+      gate = null;
+      render();
+      $("neighbors").querySelector('[data-neighbor="' + y + '"]').focus({preventScroll:true});
+    };
+    $("neighbors").append(b);
+  }
+  const finishMap = neighbor ? move.anchors[neighbor] : move?.finishes;
   $("gate-rows").replaceChildren();
-  if (move?.finishes) for (const [point, options] of Object.entries(move.finishes)) {
+  if (finishMap) for (const [point, options] of Object.entries(finishMap)) {
     const b = node("button");
     b.append(node("strong", point), node("span", options.join(", ")));
     b.dataset.gate = point;
@@ -257,6 +287,7 @@ function render(message = "") {
   }
   if (miai) evidence.push("Miai · " + move.eyespace.join(" or "));
   if (triple) evidence.push("Each row leaves at least three ways to finish.");
+  if (four) evidence.push("At least two neighbors, three anchors per neighbor and four finishes per anchor.");
   if (view?.eyes.length) evidence.push("Vital regions · " + view.eyes.map(group => group.join(", ")).join(" / "));
   if (view?.captured.length) evidence.push("Captured · " + view.captured.join(", "));
   if (!evidence.length && move?.eyespace.length) evidence.push(move.eyespace.length > 10 ?

@@ -299,7 +299,7 @@ Each vacancy in the prefix touches the new backing, making this a
 vital region.
 
 One separate vital region bounded solely by the target suffices for
-the other eye. Otherwise require **three reserve strips**. All four
+the other eye. Another sufficient condition is **three reserve strips**. All four
 strips must be pairwise disjoint, including backing rows. The generator
 finds a triangle in the disjointness graph of the possible reserves.
 Only the last opponent play before closure can lie outside the starting
@@ -308,8 +308,38 @@ reserves can be touched, so repeat the strip argument on an untouched
 one. The first eye persists. No opponent position is constructed.
 
 The `strip-life` witness stores both rows in order. In `four_bays.txt`
-the first proposed opening is B11. Close at C12 if available. If C12
+one proposed opening is B11. Close at C12 if available. If C12
 is blocked, take C11 and apply the same rule to the next column.
+
+### Using the tail as a reserve
+
+Two disjoint reserves suffice with one extra condition on the
+starting strip. The far backing point bₙ must also touch T, and
+the strip must be at least six points long. Five suffice if e₁
+already contains an enemy. All three strips are disjoint.
+
+Let t be the length of the first eye. Call it long at t ≥ 5, or
+t ≥ 4 if e₁ began occupied.
+
+* **Short eye.** Its closing stone eₜ₊₁ caps a tail of n−t−1 ≥ 1
+  points. Use that tail in reverse from bₙ, or one of the two
+  reserves. At most two opposing plays could have disturbed these
+  three choices. A one-point tail closes as soon as bₙ is played.
+* **Long eye.** The opponent occupied e₂ through eₜ to prevent
+  earlier closure. If e₁ is occupied too, closure captures the whole
+  prefix. Otherwise the opposing stones have only e₁ as a liberty.
+  They cannot fill it. Each reserve originally supplied at least
+  two liberties of T, its first backing point and second edge point,
+  and at most two such liberties were taken. Capture at e₁.
+  Either way, an empty path of length at least four remains with
+  the opponent to play. Take an available internal cut to split the
+  path, capturing a filled singleton if needed.
+
+The permanent opening b₁ excludes all supplied earlier boards, even
+if e₁ contained a friendly stone in a past position. Every subsequent
+friendly play is the first friendly use of its point in this strategy.
+In [Short intruder](examples/short_intruder.txt), B3 works on the
+five-point strip because B2 already contains an opponent.
 
 ### Rectangular chambers
 

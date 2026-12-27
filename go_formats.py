@@ -115,8 +115,8 @@ def anchors_from_json(board: Board, value: object) -> AnchorPlans:
 
 def strips_from_json(board: Board, value: object) -> StripPlan:
     """The order of the rows and of points along each row matters."""
-    if not isinstance(value, list) or len(value) not in (1, 4):
-        raise ValueError("Expected one starting strip and either zero or three reserves.")
+    if not isinstance(value, list) or len(value) not in (1, 3, 4):
+        raise ValueError("Expected a starting strip with zero, two or three reserves.")
 
     def row(points: object) -> tuple[int, ...]:
         if not isinstance(points, list) or not 2 <= len(points) <= board.size:

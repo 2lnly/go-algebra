@@ -14,7 +14,11 @@ An independent vital region supplies the other eye. Alternatively,
 three disjoint reserve strips suffice. At most one opposing play can
 leave the first strip before closure, and at most one more occurs
 before the next friendly turn. One reserve strip is still untouched.
-No board continuation is constructed here.
+
+Two reserves suffice for a long first strip with a start at either
+end. After a short closure the unused tail is the third reserve.
+After a long closure the forced edge stones can be removed, leaving
+at least four empty points and two possible internal cuts.
 """
 
 from __future__ import annotations
@@ -47,7 +51,8 @@ def _strip(
     while point not in target.stones:
         neighbors = grid[point]
         flank, back = point - offset, point + offset
-        # The first edge point will never be a friendly placement.
+        # A split can use the first edge point only after the safe
+        # opening stone has joined the target and ruled out past boards.
         invaded_start = point == start and board.cells[point] not in (".", target.color)
         if ((not invaded_start and point not in target.liberties) or (edge and point in unsafe)
                 or (flank in neighbors and flank not in target.stones)
@@ -79,19 +84,31 @@ def _unsafe(diagram: Diagram) -> frozenset[int]:
     )
 
 
-def _reserves(compatible: list[int], choices: int) -> tuple[int, ...]:
-    """Find a triangle in the disjointness graph of the available strips."""
+def _reversible(target: Chain, first: Strip) -> bool:
+    """The far end can supply a third reserve if the first eye is short."""
+    edge, backing = first
+    # A pre-existing enemy at the start means closure immediately
+    # frees the whole prefix. Otherwise recapture can cost one point.
+    threshold = 6 if edge[0] in target.liberties else 5
+    return len(edge) >= threshold and backing[-1] in target.liberties
+
+
+def _reserves(compatible: list[int], choices: int, *, allow_pair: bool) -> tuple[int, ...]:
+    """Prefer a triangle, otherwise use an edge if the tail can help."""
+    pair = ()
     while choices:
         i = (choices & -choices).bit_length() - 1
         choices &= choices - 1
         rest = choices & compatible[i]
+        if allow_pair and rest and not pair:
+            pair = i, (rest & -rest).bit_length() - 1
         while rest:
             j = (rest & -rest).bit_length() - 1
             rest &= rest - 1
             common = rest & compatible[j]
             if common:
                 return i, j, (common & -common).bit_length() - 1
-    return ()
+    return pair
 
 
 def strip_plans(diagram: Diagram) -> dict[int, Plan]:
@@ -123,13 +140,13 @@ def strip_plans(diagram: Diagram) -> dict[int, Plan]:
             continue
         if any(eye.isdisjoint(footprints[i]) for eye in eyes):
             result[move] = (strip,)
-        elif len(strips) >= 4:
+        elif len(strips) >= 3:
             if not compatible:
                 compatible = [
                     sum(1 << j for j, other in enumerate(footprints) if cells.isdisjoint(other))
                     for cells in footprints
                 ]
-            reserves = _reserves(compatible, compatible[i])
+            reserves = _reserves(compatible, compatible[i], allow_pair=_reversible(target, strip))
             if reserves:
                 result[move] = (strip,) + tuple(strips[j] for j in reserves)
     return result
@@ -140,7 +157,7 @@ def verify_strip(diagram: Diagram, move: int, plan: Plan) -> bool:
     from go_algebra import target_chain
 
     if (not diagram.target or type(move) is not int or move == diagram.ko
-            or not isinstance(plan, tuple) or len(plan) not in (1, 4)):
+            or not isinstance(plan, tuple) or len(plan) not in (1, 3, 4)):
         return False
     target = target_chain(diagram)
     if target.color != diagram.to_play:
@@ -159,4 +176,6 @@ def verify_strip(diagram: Diagram, move: int, plan: Plan) -> bool:
         used.update(edge + backing)
     if move != plan[0][1][0]:
         return False
+    if len(plan) == 3:
+        return _reversible(target, plan[0])
     return len(plan) == 4 or any(used.isdisjoint(eye) for eye in _eyes(diagram.board, target))

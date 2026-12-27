@@ -17,7 +17,7 @@ from go_strip import Plan as StripPlan
 from go_rectangle import Frame
 from go_twin import Links
 
-VERSION = "0.33.0"
+VERSION = "0.34.0"
 MIAI_RULES = frozenset({"miai-connect", "miai-split", "miai-separator"})
 PAIR_RULES = frozenset({"pair-wall", "pair-pocket", "pair-race", "pair-private"})
 PAIRED_RULES = frozenset({"paired-wall", "paired-pocket", "paired-race", "paired-private"})
@@ -1290,6 +1290,12 @@ def explain_move(diagram: Diagram, proof: MoveProof) -> str:
                         f"If blocked, take {diagram.board.coord(backing[1])}.")
         if len(proof.strips) == 1:
             return explanation + " The target already has a separate vital region."
+        if len(proof.strips) == 3:
+            threshold = 5 if diagram.board.cells[edge[0]] == "." else 4
+            return (explanation + f" If the eye spans at least {threshold} points, capture the "
+                    "edge stones if needed and split the empty path at a free internal point. "
+                    f"Otherwise the tail starting at {diagram.board.coord(backing[-1])} "
+                    "and the two reserves give three options. Use any untouched one.")
         return explanation + " Repeat on any untouched reserve strip. At most two of the three can be disturbed."
     if proof.rule in {"pair-pocket", "pair-race"}:
         from go_routes import remainder

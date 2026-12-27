@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.34.0
+
+- Find a second eye by reversing the unused end of a long strip or
+  splitting the first eye. Two separate reserves can now suffice.
+- Find B3 and M3 in Busy bays. Show how each choice of closing point
+  changes the length of the remaining strip in the editor.
+- Check every first strip length from four through eleven with a
+  clear or invaded start, including the one-point tail.
+
 ## 0.33.0
 
 - Fix a gap in the private-eye proof. A private component can contain

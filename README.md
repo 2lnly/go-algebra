@@ -1,6 +1,6 @@
 # Go Algebra Lab
 
-Version 0.33.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.34.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 Find a move to live or kill in Go using geometry, graph theory and
 symmetry. The solver checks each proposed opening on its own.
@@ -56,6 +56,7 @@ Mark B3 as a forbidden ko point and just two symmetries remain. Use
 | Try this puzzle | What to look for |
 | --- | --- |
 | [Private seventeen](examples/private_seventeen.txt) | White C3 starts a kill in a heavily invaded 17×17 chamber. All 19 Black liberties remain open. |
+| [Busy bays](examples/busy_bays.txt) | Black B3 or M3 works despite two invasions. The far end of the same strip can supply a second eye. |
 | [Occupied pocket](examples/occupied_pocket.txt) | After Black C7, select G7 to see the pocket containing the invader at G8. |
 | [Defended link](examples/defended_link.txt) | In [Twin squares](examples/twin_squares.txt) White D7 kills. Black E7 in this setup gives Black a defense at D7 or D6. |
 | [Open ends](examples/open_ends.txt) | Black C12 starts a defense along three sides, with the right wall five points shorter than the left. |
@@ -135,13 +136,19 @@ one private eye. Each Black liberty is also a White liberty, so White
 can safely fill them. [The proof](RULES.md#one-private-eye-and-shared-liberties)
 works regardless of the chamber's size.
 
-Try **Four bays** for a single 115-point region. Black B11 starts a
+Try **Four bays** for a single 115-point region. Select Black B11 to start a
 [strip](RULES.md#making-eyes-along-strips). Try C12 to close an eye.
 If blocked, extend at C11 and repeat one column farther along. When the
 first eye is secure, start a second on an untouched reserve strip.
 Choose a strip in the editor to see the [closing and extension
 points](docs/four-bays.png). **Second eye** shows the same rule with
 an existing eye.
+
+In **[Busy bays](docs/busy-bays.png)**, start with Black B3. If C2 is available, close
+there. You now have three places to make the second eye. The two
+upper bays are independent, and you can also work back from M3.
+If White keeps blocking along the bottom, a long first eye can
+instead [split into two](RULES.md#using-the-tail-as-a-reserve).
 
 Try **Inner wall**. White F6 makes two eyes at E6 and G6 inside Black's
 enclosure. The attacking chain can now fill all 28 of Black's liberties
@@ -218,7 +225,7 @@ python3 audit_intrusions.py --max-side 23 --jobs 4
 
 GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
 and 3.13 for pushes and pull requests. The project uses only Python's standard
-library. The 157 authored regression cases cover 1256 checks under all eight
+library. The 160 authored regression cases cover 1280 checks under all eight
 symmetries. They measure performance on these specific positions, including
 expected refusals. They cannot estimate accuracy on arbitrary tsumego.
 
@@ -342,7 +349,7 @@ rejects zero-liberty chains but does not reconstruct a legal move history.
 | Two protected pockets | A vertex belonging to at least two pairs of separating points | Each pair cuts off two vital regions. Other parts of the chamber can stay exposed. |
 | Three gates | Overlapping sets of three separating points | At least two responses remain before opposition and each has at least three possible finishes. |
 | Four gates | An adjacent pair linked to the target by an anchor | Enough neighbors, anchors and finishes survive interference to secure two vital regions. |
-| Edge strips | The first point in a row backing a line of liberties | Each block of the next closing point leaves the extension free. A second eye is protected or has three reserve strips. |
+| Edge strips | The first point in a row backing a line of liberties | Each block leaves the extension free. A second eye can come from a separate region, a long first eye or an untouched reserve. |
 | Rectangle | A point next to the corner of a sealed rectangle | A long first eye splits into two. A short eye leaves room for another strip or a connection. In large chambers only the outer two layers need to be vacant. |
 | Star nakade | The center of an eyespace graph `K1,k`, with 2–4 leaves | The chamber is sealed, its leaves are target liberties, and the wall is secure. |
 | Small-eye capture | Points in a sealed one- or two-point chamber | The decreasing-size capture theorem applies. |

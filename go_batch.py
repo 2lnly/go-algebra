@@ -179,6 +179,8 @@ def print_batch(batch: dict) -> None:
                 label += f" (after {y}, " + ", ".join(options) + ")"
             if proof.get("strips"):
                 starts = [s["backing"][0] for s in proof["strips"][1:]]
+                if len(starts) == 2:
+                    label += " (tail " + proof["strips"][0]["backing"][-1] + ")"
                 label += " (reserves " + "/".join(starts) + ")" if starts else " (second eye)"
             if proof.get("frame"):
                 origin, end, across = proof["frame"]

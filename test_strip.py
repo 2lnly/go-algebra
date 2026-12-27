@@ -35,7 +35,7 @@ class StripProofs(unittest.TestCase):
                 report = move_report(d)
                 self.assertEqual(report["status"], "PROVEN_STRIP_MOVE")
                 with patch("go_strip.strip_plans", side_effect=AssertionError("Rebuilt plan")):
-                    self.assertEqual(verify_bundle(report, d)["claims_verified"], 8)
+                    self.assertEqual(verify_bundle(report, d)["claims_verified"], 12 if rows == BAYS else 8)
                 self.assertTrue(plays.called)
                 self.assertEqual({c.args[0] for c in plays.call_args_list}, {d})
             sgf = export_sgf(d, report)
@@ -69,7 +69,7 @@ class StripProofs(unittest.TestCase):
     def test_all_orientations_and_colors_without_playing_a_move(self):
         for rows, count, names in (
             (EYE, 1, "C8 G8 B7 H7 B5 H5 C4 G4"),
-            (BAYS, 4, "B11 F11 H11 M11 B3 F3 H3 M3"),
+            (BAYS, 4, "C12 L12 B11 F11 H11 M11 B3 F3 H3 M3 C2 L2"),
         ):
             for color in "XO":
                 base = puzzle(rows, color)
@@ -82,7 +82,8 @@ class StripProofs(unittest.TestCase):
                         plans = strip_plans(diagram)
                         self.assertEqual(set(plans), {mapping[p] for p in original})
                         for move, plan in original.items():
-                            self.assertEqual(len(plan), count)
+                            tail = rows == BAYS and base.board.coord(move) in {"C12", "L12", "C2", "L2"}
+                            self.assertEqual(len(plan), 3 if tail else count)
                             transported = tuple(tuple(tuple(mapping[p] for p in row) for row in strip)
                                                 for strip in plan)
                             self.assertTrue(verify_strip(diagram, mapping[move], transported))
@@ -109,8 +110,8 @@ class StripProofs(unittest.TestCase):
     def test_invaded_opening_and_all_three_invaded_reserves(self):
         for color, opponent in (("X", "O"), ("O", "X")):
             for starts, openings in (
-                ("B12", "B11 H11 M11 B3 F3 H3 M3"),
-                ("B12 H12 B2 H2", "B11 H11 B3 H3"),
+                ("B12", "C12 L12 B11 H11 M11 B3 F3 H3 M3 L2"),
+                ("B12 H12 B2 H2", "L12 B11 H11 B3 H3 L2"),
             ):
                 diagram = puzzle(BAYS, color)
                 for name in starts.split():
@@ -121,10 +122,13 @@ class StripProofs(unittest.TestCase):
                     self.assertCountEqual([m["move"] for m in report["moves"]], openings.split())
                     self.assertEqual(verify_bundle(report, diagram)["claims_verified"], len(openings.split()))
                     for move in report["moves"]:
-                        self.assertEqual(len(move["strips"]), 4)
+                        tail = move["move"] in {"C12", "L12", "L2"}
+                        self.assertEqual(len(move["strips"]), 3 if tail else 4)
                         endpoints = {s["edge"][0] for s in move["strips"]}
-                        self.assertTrue(set(starts.split()) <= endpoints)
                         cells = [p for s in move["strips"] for p in s["edge"] + s["backing"]]
+                        self.assertTrue(set(starts.split()).intersection(cells) <= endpoints)
+                        if not tail:
+                            self.assertTrue(set(starts.split()) <= endpoints)
                         self.assertEqual(len(cells), len(set(cells)))
 
     def test_two_point_invaded_edge_has_two_distinct_liberties_after_opening(self):
@@ -143,6 +147,42 @@ class StripProofs(unittest.TestCase):
         self.assertTrue({edge[1], backing[1]} <= board.empty_in(board.boundary(extended)))
         self.assertEqual(board.boundary(frozenset(edge)) - extended, {backing[1]})
         self.assertEqual(board.boundary(frozenset({edge[0]})) - extended, {edge[1]})
+
+    def test_two_reserves_and_a_short_or_long_first_eye(self):
+        # A run of n columns with two separate reserves along the top.
+        for n in range(4, 12):
+            for invaded in (False, True):
+                rows = (BAYS[:9] + ["X" + "." * n + "X" * (12 - n)] * 3 + BAYS[-1:])
+                diagram = puzzle(rows)
+                if invaded:
+                    diagram = changed(diagram, "B2", "O")
+                board, target = diagram.board, target_chain(diagram)
+                move = board.point("B3")
+                limit = 4 if invaded else 5
+                plans = strip_plans(diagram)
+                self.assertEqual(move in plans, n >= limit + 1)
+                if move not in plans:
+                    continue
+                plan = plans[move]
+                self.assertEqual(len(plan), 3)
+                self.assertTrue(verify_strip(diagram, move, plan))
+                edge, backing = plan[0]
+                self.assertIn(backing[-1], target.liberties)
+                for t in range(1, n + 1):
+                    if t < limit:
+                        tail = frozenset(edge[t + 1:])
+                        self.assertTrue(tail)
+                        wall = target.stones.union(backing[t + 1:], {edge[t]})
+                        self.assertTrue(board.boundary(tail) <= wall)
+                    else:
+                        path = edge[int(not invaded):t]
+                        self.assertGreaterEqual(len(path[1:-1]), 2)
+                if n == 5:
+                    self.assertFalse(verify_strip(changed(diagram, "B2", "."), move, plan))
+                # The full strip still has its end cap, but taking the
+                # far backing point first would no longer attach to T.
+                if n == 6:
+                    self.assertFalse(verify_strip(changed(diagram, "H3", "."), move, plan))
 
     def test_only_first_opposing_edge_stone_is_allowed(self):
         base = puzzle(EYE)

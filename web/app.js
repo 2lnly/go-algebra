@@ -416,7 +416,8 @@ function render(message = "") {
   if (miai) evidence.push("Miai · " + move.eyespace.join(" or "));
   if (triple) evidence.push("Each row leaves at least three ways to finish.");
   if (four) evidence.push("At least two neighbors, three anchors per neighbor and four finishes per anchor.");
-  if (strips) evidence.push(strips.length === 1 ? "One eye is already secure." : "One starting strip and three disjoint reserves.");
+  if (strips) evidence.push(strips.length === 1 ? "One eye is already secure." :
+    strips.length === 3 ? "Two reserves and the unused end of the first strip." : "One starting strip and three disjoint reserves.");
   if (view?.far_strip) evidence.push("Strip lengths · " + rectangle.length + ", " + rectangle[0].length + " and " + view.far_strip.length);
   else if (rectangle) evidence.push(rectangle.length + " × " + rectangle[0].length + " chamber · " +
     (view.board_edge ? "The board edge closes the far end" : "All four sides belong to the target"));
@@ -622,6 +623,20 @@ function renderStrip(strips) {
     options.append(b);
   });
   setText("strip-guide", "From " + strip.backing[0] + ", read left to right. Close at the green point if free. If blocked, take the blue point and continue.");
+  const useTail = strips.length === 3 && stripIndex === 0;
+  $("strip-tail").hidden = !useTail;
+  if (useTail) {
+    const [r, c] = index(strip.edge[0]);
+    const limit = puzzle.rows[r][c] === "." ? 5 : 4;
+    const end = strip.backing.at(-1);
+    const cap = strip.edge[stripStep];
+    const count = strip.edge.length - stripStep - 1;
+    setText("strip-tail", "Closing at " + cap + " gives " + stripStep +
+      (stripStep === 1 ? " point. " : " points. ") +
+      (stripStep >= limit ? "Capture any remaining edge stones and split the path at an open internal point." :
+      "The tail has " + count + (count === 1 ? " point." : " points.") +
+      " If untouched, start at " + end + (count > 1 ? " and work back toward " + cap + "." : " to close it.")));
+  }
   const steps = $("strip-steps");
   steps.replaceChildren();
   for (let i = 1; i < strip.edge.length; ++i) {

@@ -100,7 +100,7 @@ def preview(diagram: Diagram, proof: dict) -> dict:
             if empty and empty <= liberties:
                 eyes.append([after.coord(point) for point in sorted(empty)])
     result = {"rows": after.rows(), "eyes": eyes, "captured": captured}
-    if proof["rule"] in {"rectangle-life", "rectangle-response"}:
+    if proof["rule"] in {"rectangle-life", "rectangle-response", "three-sides"}:
         from go_rectangle import ends_at_edge, required_points, rows
 
         frame = tuple(board.point(p) for p in proof["frame"])
@@ -108,6 +108,12 @@ def preview(diagram: Diagram, proof: dict) -> dict:
         result["rectangle"] = [[board.coord(p) for p in row] for row in grid]
         result["required"] = [board.coord(p) for p in sorted(required_points(grid))]
         result["board_edge"] = ends_at_edge(board, grid)
+        if proof["rule"] == "three-sides":
+            from go_three_sides import geometry
+
+            shape = geometry(diagram, frame)
+            result["required"] = [board.coord(p) for p in sorted(shape.required)]
+            result["far_strip"] = {"start": board.coord(shape.right_start), "length": len(shape.far)}
         if proof["rule"] == "rectangle-response":
             from go_first_attack import protected
 

@@ -12,6 +12,7 @@ const rules = {
   "strip-life": "Force an eye along the edge",
   "rectangle-life": "Two eyes inside a rectangle",
   "rectangle-response": "Make two eyes after an invasion",
+  "three-sides": "Build two eyes along three sides",
   "pair-life": "Match liberties to protect two eyes",
   "split-eyespace": "Split the eyespace",
   "connect-to-life": "Connect to a living chain",
@@ -235,7 +236,8 @@ function draw() {
   if (sweep.size) changes.push("Rings mark the area to close.");
   if (view?.private) changes.push("Green marks the private space. The other rings are shared escape points.");
   if (strip) changes.push("The green ring closes the eye. If blocked, extend at the blue square.");
-  if (ring) changes.push("Green marks the required vacancies other than the opening. The center can contain stones of either color.");
+  if (ring) changes.push("Green marks the required vacancies other than the opening." +
+    (view.far_strip ? " The ends of the two side strips may be at different heights." : " The center can contain stones of either color."));
   else if (rectangle) changes.push("Green rings show the first eye. Blue dots show its backing." +
     (length < rectangle.length ? " Close at the diamond or extend at the square." : ""));
   if (pairPoint) changes.push("Blue squares show two routes to the ring at " + pairPoint + ".");
@@ -274,6 +276,7 @@ function render(message = "") {
   const hasTarget = Boolean(puzzle.target);
   $("status").classList.toggle("pending", !verified);
   setText("status", defense ? turn + " attacks · Defense guaranteed" :
+    view?.far_strip ? turn + " to live · Three sides" :
     rectangle ? turn + " to live · Rectangle strategy" :
     strips ? turn + " to live · Follow the strip" :
     four ? turn + " to live · Three replies needed" :
@@ -310,10 +313,10 @@ function render(message = "") {
   $("strip-map").hidden = !strips;
   $("rectangle-map").hidden = !rectangle;
   if (rectangle) {
-    $("ring-toggle").hidden = !!view.intruder || view.required.length === rectangle.length * rectangle[0].length;
+    $("ring-toggle").hidden = !!view.intruder || (!view.far_strip && view.required.length === rectangle.length * rectangle[0].length);
     $("rectangle-proof").href = "https://github.com/2lnly/go-algebra/blob/main/" +
-      (view.intruder ? "FIRST_ATTACK.md" : "RECTANGLES.md");
-    renderRectangle(rectangle, view.board_edge, view.intruder);
+      (view.far_strip ? "THREE_SIDES.md" : view.intruder ? "FIRST_ATTACK.md" : "RECTANGLES.md");
+    renderRectangle(rectangle, view.board_edge, view.intruder, view.far_strip);
   }
   if (strips) renderStrip(strips);
   $("plan-map").hidden = !plan;
@@ -405,7 +408,8 @@ function render(message = "") {
   if (triple) evidence.push("Each row leaves at least three ways to finish.");
   if (four) evidence.push("At least two neighbors, three anchors per neighbor and four finishes per anchor.");
   if (strips) evidence.push(strips.length === 1 ? "One eye is already secure." : "One starting strip and three disjoint reserves.");
-  if (rectangle) evidence.push(rectangle.length + " × " + rectangle[0].length + " chamber · " +
+  if (view?.far_strip) evidence.push("Strip lengths · " + rectangle.length + ", " + rectangle[0].length + " and " + view.far_strip.length);
+  else if (rectangle) evidence.push(rectangle.length + " × " + rectangle[0].length + " chamber · " +
     (view.board_edge ? "The board edge closes the far end" : "All four sides belong to the target"));
   if (view?.private) evidence.push("Private space · " + view.private.join(", ") + " · " + view.shared.length + " shared points");
   if (view?.eyes.length) evidence.push("Vital regions · " + view.eyes.map(group => group.join(", ")).join(" / "));
@@ -538,7 +542,7 @@ function renderSectors(sectors) {
     frame[0] + " toward " + frame[1] + ".");
 }
 
-function renderRectangle(grid, boardEdge, intruder) {
+function renderRectangle(grid, boardEdge, intruder, far) {
   const h = grid.length, w = grid[0].length;
   $("length").max = h;
   const t = Number($("length").value);
@@ -553,6 +557,9 @@ function renderRectangle(grid, boardEdge, intruder) {
   } else if (t >= 5) {
     plan = "If invading stones remain, capture them at " + grid[0][0] +
       ". At least four empty points remain in a line. Take a free internal point to split it into two eyes.";
+  } else if (far) {
+    plan = "Try a clear strip from " + grid[1][w-1] + " or " + grid[h-1][1] +
+      ". If both are disturbed, start at " + far.start + " and head toward " + grid[0][w-1] + ".";
   } else if (intruder && h === 5 && t === 4) {
     plan = "Try a clear strip from " + grid[1][w-1] + " or " + grid[h-2][w-1] +
       ". If both are disturbed, protect the middle using the coverage argument for five rows.";

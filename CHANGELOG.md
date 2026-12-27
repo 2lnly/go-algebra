@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.29.0
+
+- Force two eyes with strips on three sides. The side lengths are
+  independent and the fourth side can be open.
+- Find C2 and J2 in Blocked ring. Show the required points and the
+  start of the far strip in Open ends, Short turn and Uneven sides.
+- Verify the side walls and end caps in all eight orientations.
+
 ## 0.28.0
 
 - Extend the first attack proof to five-wide chambers by reflecting

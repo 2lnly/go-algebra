@@ -17,7 +17,7 @@ from go_strip import Plan as StripPlan
 from go_rectangle import Frame
 from go_twin import Links
 
-VERSION = "0.28.0"
+VERSION = "0.29.0"
 MIAI_RULES = frozenset({"miai-connect", "miai-split", "miai-separator"})
 PAIR_RULES = frozenset({"pair-wall", "pair-pocket", "pair-race"})
 PAIRED_RULES = frozenset({"paired-wall", "paired-pocket", "paired-race"})
@@ -28,6 +28,7 @@ STRATEGY_STATUS = {
     "strip-life": "PROVEN_STRIP_MOVE",
     "rectangle-life": "PROVEN_RECTANGLE_MOVE",
     "rectangle-response": "PROVEN_RECTANGLE_MOVE",
+    "three-sides": "PROVEN_STRIP_MOVE",
     "pair-life": "PROVEN_PAIR_MOVE",
 }
 
@@ -677,11 +678,17 @@ def verify_move_proof(diagram: Diagram, proof: MoveProof) -> bool:
             return False
         if proof.strips and proof.rule != "strip-life":
             return False
-        if proof.frame is not None and proof.rule not in {"rectangle-life", "rectangle-response"}:
+        if proof.frame is not None and proof.rule not in {"rectangle-life", "rectangle-response", "three-sides"}:
             return False
         if proof.links and proof.rule != "pair-life":
             return False
         after = play_once(diagram, proof.move)
+        if proof.rule == "three-sides":
+            from go_three_sides import verify_sides
+
+            return (proof.goal == "live" and proof.life is None and proof.support is None
+                    and not proof.eyespace and proof.frame is not None
+                    and verify_sides(diagram, proof.move, proof.frame))
         if proof.rule == "pair-life":
             from go_twin import verify_links
 
@@ -1086,6 +1093,12 @@ def find_moves(diagram: Diagram) -> Recommendation:
             ]
             result = try_fallback(diagram, result, answers)
         if not result.moves:
+            from go_three_sides import plans
+
+            sides = [MoveProof("three-sides", p, goal, frame=frame)
+                     for p, frame in sorted(plans(diagram).items())]
+            result = try_fallback(diagram, result, sides)
+        if not result.moves:
             from go_twin import strategies
 
             paired = [MoveProof("pair-life", p, goal, links=links)
@@ -1160,6 +1173,7 @@ def check_candidates(diagram: Diagram, goal: str, candidates: list[MoveProof]) -
 RULE_REASONS = {
     "rectangle-life": "Force an eye along one side. If it spans at least five points, divide it. Otherwise use the remaining walls to make a second eye.",
     "rectangle-response": "Start away from the intruder. Split a first eye of at least five points. For a shorter eye, use a clear strip or wrap the backing around the obstructed corner.",
+    "three-sides": "Divide a first eye of at least five points. For a shorter eye, use a clear strip on the same side or across the top. If both are disturbed, use the far strip.",
     "pair-life": "After the opening take one point from each pair. Every remaining vacancy will touch the chain. At least one tip must become a separate eye.",
     "private-eye": "One invading chain has a private eye and touches every escape point. Keep the eye intact and fill the target's liberties. The target cannot take the invaders first.",
     "strip-life": "Start on the backing row. At each next column, close the eye at the edge if free. If blocked, extend on the backing row. Reaching its last point closes the eye automatically.",
@@ -1212,11 +1226,16 @@ def private_eye_details(diagram: Diagram, area: frozenset[int], move: int | None
 
 def explain_move(diagram: Diagram, proof: MoveProof) -> str:
     explanation = RULE_REASONS[proof.rule]
-    if proof.rule in {"rectangle-life", "rectangle-response"}:
+    if proof.rule in {"rectangle-life", "rectangle-response", "three-sides"}:
         from go_rectangle import ends_at_edge, required_points, rows
 
         grid = rows(diagram.board, proof.frame)
         coord = diagram.board.coord
+        if proof.rule == "three-sides":
+            from go_three_sides import geometry
+
+            shape = geometry(diagram, proof.frame)
+            explanation += f" Start that strip at {coord(shape.right_start)}."
         count = len(required_points(grid))
         if ends_at_edge(diagram.board, grid):
             explanation = ("If you reach the edge, both columns are eyes. Otherwise try to close "
@@ -1454,7 +1473,9 @@ def print_moves(diagram: Diagram, report: dict | None = None) -> None:
         if proof.get("frame"):
             origin, end, across = proof["frame"]
             doc = "FIRST_ATTACK.md" if proof["rule"] == "rectangle-response" else "RECTANGLES.md"
-            print(f"    Rectangle from {origin} toward {end}, across to {across}. See {doc}.")
+            if proof["rule"] == "three-sides":
+                doc = "THREE_SIDES.md"
+            print(f"    From {origin} toward {end}, across to {across}. See {doc}.")
         if proof["rule"] in MIAI_RULES:
             print("    Response points · " + ", ".join(proof["eyespace"]))
     for reason in report["rejected_candidates"]:

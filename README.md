@@ -1,6 +1,6 @@
 # Go Algebra Lab
 
-Version 0.28.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.29.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 Find a move to live or kill in Go using geometry, graph theory and
 symmetry. The solver checks each proposed opening on its own.
@@ -44,6 +44,7 @@ Mark B3 as a forbidden ko point and just two symmetries remain. Use
 
 | Try this puzzle | What to look for |
 | --- | --- |
+| [Open ends](examples/open_ends.txt) | Black C12 starts a defense along three sides, with the right wall five points shorter than the left. |
 | [Invaded pairs](examples/invaded_pairs.txt) | Black D4 starts a pairing strategy even with White at B4, C4 and C5. |
 | [Nine intruders](examples/nine_intruders.txt) | Six disjoint pairs guarantee two eyes even with White moving first. |
 | [Safe square](examples/safe_square.txt) | White attacks first. Select an attack zone to see Black's defense. |
@@ -83,8 +84,10 @@ For rectangles at least 6×5 in either orientation, **only the outer
 two layers have to be clear**. Try **Solid center** and select
 **Show the required empty points**. See the [marked board](docs/solid-center.png).
 All 25 central points can be opposing stones. **Mixed center** includes friendly stones as well.
-In **Blocked ring** just one more enemy stone interrupts the perimeter
-and the solver withholds this proof.
+In **Blocked ring** one more enemy stone interrupts the perimeter.
+Black can still play C2 or J2 using the [three-sided proof](THREE_SIDES.md).
+In **Open ends** the entire space between the two ends can be open.
+Choose **Show the required empty points** to see [which strips matter](docs/open-ends.png).
 
 **Even if White plays first**, Black can force life in a clear
 rectangle at least 5×5. In **Open seventeen**, switch the turn to
@@ -188,7 +191,7 @@ python3 audit_rectangles.py
 
 GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
 and 3.13 for pushes and pull requests. The project uses only Python's standard
-library. The 126 authored regression cases cover 1008 checks under all eight
+library. The 129 authored regression cases cover 1032 checks under all eight
 symmetries. They measure performance on these specific positions, including
 expected refusals. They cannot estimate accuracy on arbitrary tsumego.
 
@@ -386,7 +389,7 @@ must differ from the input and from one another.
 | `PROVEN_MIAI_MOVE` | Life can be forced with one further friendly play. Respond at a free point in the move's `eyespace` list. |
 | `PROVEN_THREE_GATE_MOVE` | Two further friendly plays guarantee life. Choose an empty key from `finishes` on the next turn. Take an empty point from that key's list on the following turn. |
 | `PROVEN_FOUR_GATE_MOVE` | Three further friendly plays guarantee life. In `anchors`, take a free neighbor, then a free anchor under that neighbor, then a free finish in that row. |
-| `PROVEN_STRIP_MOVE` | Follow the ordered rows in `strips` to make one or two eyes. The number of required plays depends on which closing points get blocked. |
+| `PROVEN_STRIP_MOVE` | Follow the ordered rows in `strips` or the three sides indicated by `frame`. The number of required plays depends on which closing points get blocked. |
 | `PROVEN_PAIR_MOVE` | After the opening secure one point in each of the [eye_pairs](EYE_PAIRS.md). Answer a move in an untouched pair by taking its mate. |
 | `PROVEN_RECTANGLE_MOVE` | The three corners in `frame` orient the [rectangle strategy](RECTANGLES.md). Further friendly moves are required. |
 | `PROVEN_KILL_MOVE` | The move captures the target or a structural rule proves that capture can be forced. |

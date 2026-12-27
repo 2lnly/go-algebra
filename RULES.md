@@ -324,6 +324,16 @@ opening directly. The proof accounts for two opposing plays that can
 interfere away from the first strip and the case where those plays
 obstruct opposite corners. No future boards are checked.
 
+### Three sides with independent lengths
+
+The [three-sided proof](THREE_SIDES.md) uses two columns down each
+side and two rows across the top. The left side needs six points,
+the right needs three and the top needs four. Both side strips end
+at two target stones. The center can open onto the rest of the board.
+The `three-sides` frame records the start, left endpoint and top-right
+corner. The verifier measures the opposite side from that corner and
+checks both end caps, even if the strips have different lengths.
+
 ### When the attacker moves first
 
 `FORCED_LIFE` guarantees the defender can live with a response.

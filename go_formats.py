@@ -346,7 +346,7 @@ def verify_bundle(bundle: object, expected: Diagram | None = None) -> dict:
             allowed.add("anchors")
         if rule == "strip-life":
             allowed.add("strips")
-        if rule in {"rectangle-life", "rectangle-response"}:
+        if rule in {"rectangle-life", "rectangle-response", "three-sides"}:
             allowed.add("frame")
         if rule == "pair-life":
             allowed.add("eye_pairs")
@@ -744,7 +744,10 @@ def export_sgf(diagram: Diagram, report: dict) -> str:
         if move.get("frame"):
             origin, end, across = move["frame"]
             guide = "FIRST_ATTACK.md" if move["rule"] == "rectangle-response" else "RECTANGLES.md"
-            comment += f" Rectangle from {origin} toward {end}, across to {across}. See {guide}."
+            shape = "Rectangle"
+            if move["rule"] == "three-sides":
+                shape, guide = "Three sides", "THREE_SIDES.md"
+            comment += f" {shape} from {origin} toward {end}, across to {across}. See {guide}."
             marks = "SQ" + "".join(f"[{coord(board.point(p))}]" for p in move["frame"])
         variants.append(f"(;{color}[{point}]{marks}C[{escape(comment)}])")
     return "(;" + properties + "".join(variants) + ")\n"

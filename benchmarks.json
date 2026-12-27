@@ -1,6 +1,9 @@
 {
   "description": "Authored structural regressions, not a representative tsumego strength benchmark.",
   "cases": [
+    {"id":"staircase","file":"examples/staircase.txt","target":"K1","turn":"O","status":"PROVEN_KILL_MOVE","moves":["H9","G8","E6","D5","B3","A2"]},
+    {"id":"staircase-lost","file":"examples/staircase.txt","target":"K1","turn":"X","status":"FORCED_CAPTURE","moves":[]},
+    {"id":"staircase-gate","file":"examples/staircase_gate.txt","target":"K1","turn":"O","status":"PROVEN_KILL_MOVE","moves":["H9"]},
     {"id":"two-pockets","file":"examples/two_pockets.txt","target":"A9","turn":"X","status":"PROVEN_MIAI_MOVE","moves":["C7","G7","C6","G6","E3"]},
     {"id":"invaded-pockets","file":"examples/invaded_pockets.txt","target":"A9","turn":"X","status":"PROVEN_MIAI_MOVE","moves":["C7","G7","C6","G6","E3"]},
     {"id":"compact-nine","file":"examples/compact_nine.txt","target":"A7","turn":"X","status":"PROVEN_MIAI_MOVE","moves":["C6","E5","C4"]},

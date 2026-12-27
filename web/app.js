@@ -23,10 +23,12 @@ const rules = {
   "shared-liberties": "Close the exits",
   "sweep-wall": "Advance the living wall",
   "anchor-wall": "Make eyes inside the enclosure",
+  "pair-wall": "Secure one point per pair",
 };
 let puzzle, examples, report, tool = "target", choice = 0, preview = false, revision = 0;
 let dialogSession = 0;
 let pocket = null;
+let pairPoint = null;
 const undo = [];
 
 async function request(path, data) {
@@ -74,6 +76,8 @@ function draw() {
   const rows = view?.rows || puzzle.rows;
   const n = rows.length;
   const pocketMap = view?.pockets;
+  const pairs = report?.moves[choice]?.pairs || report?.capture_certificate?.pairs;
+  if (!pairs?.[pairPoint]) pairPoint = null;
   if (!pocketMap || !pocketMap[pocket]) pocket = null;
   const eyes = new Set((pocket ? pocketMap[pocket] : view?.eyes)?.flat());
   const sweep = new Set(view && ["sweep-wall", "anchor-wall"].includes(report.moves[choice].rule)
@@ -103,6 +107,8 @@ function draw() {
     if (cell !== ".") button.append(node("span", "", "stone " + cell));
     let mark = "";
     if (name === pocket) mark = "selected-response";
+    else if (name === pairPoint) mark = "enclosure";
+    else if (pairPoint && pairs[pairPoint].includes(name)) mark = "response";
     else if (pocket && eyes.has(name)) mark = "potential";
     else if (responses.has(name)) mark = "response";
     else if (view?.captured.includes(name)) mark = "removed";
@@ -145,9 +151,11 @@ function draw() {
   if (pocket) changes.push("Green rings show the pockets sealed by " + pocket + ". The response is still empty.");
   else if (eyes.size) changes.push("Green dots show vital regions.");
   if (sweep.size) changes.push("Rings mark the area to close.");
+  if (pairPoint) changes.push("Blue squares show two routes to the ring at " + pairPoint + ".");
   if (responses.size && !pocket) changes.push("Blue squares show safe replies.");
   if (view?.captured.some(name => !responses.has(name))) changes.push("Crosses show captures.");
-  setText("hint", preview ? "One-move preview. " + changes.join(" ") + " Click to return." : hints[tool]);
+  setText("hint", preview ? "One-move preview. " + changes.join(" ") + " Click to return." :
+    pairPoint ? changes.join(" ") : hints[tool]);
 }
 
 function render(message = "") {
@@ -176,6 +184,7 @@ function render(message = "") {
     press(b, choice === i);
     b.onclick = () => {
       pocket = null;
+      pairPoint = null;
       choice = i;
       render();
       $("choices").children[i].focus({preventScroll:true});
@@ -186,6 +195,22 @@ function render(message = "") {
   $("preview").textContent = preview ? "Show original position" : "Preview " + move?.move + " on board";
   $("reason").hidden = !report;
   $("pocket-map").hidden = !view?.pockets;
+  const pairs = move?.pairs || report?.capture_certificate?.pairs;
+  $("pair-map").hidden = !pairs;
+  $("pairs").replaceChildren();
+  if (pairs) for (const [point, options] of Object.entries(pairs)) {
+    const b = node("button");
+    b.append(node("strong", point), node("span", options.join(" or ")));
+    b.dataset.pair = point;
+    press(b, pairPoint === point);
+    b.onclick = () => {
+      pairPoint = pairPoint === point ? null : point;
+      preview = Boolean(move);
+      render();
+      $("pairs").querySelector('[data-pair="' + point + '"]').focus({preventScroll:true});
+    };
+    $("pairs").append(b);
+  }
   $("math").hidden = !report;
   $("proof").disabled = !report;
   $("sgf").disabled = !report || !!puzzle.ko;
@@ -260,6 +285,7 @@ async function change(next, mode = tool) {
   const current = ++revision;
   choice = 0;
   preview = false;
+  pairPoint = null;
   report = null;
   setText("warning", puzzle.warnings?.join(" "));
   render();
@@ -391,6 +417,7 @@ $("sgf").onclick = async () => {
   }
 };
 $("preview").onclick = () => {
+  pairPoint = null;
   preview = !preview;
   render();
 };

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.12.0
+
+- Apply Hall's marriage theorem to find disjoint routes for attacking
+  multiple interior points. Display the pairings in the editor and CLI,
+  and export them in SGF annotations and verifiable JSON.
+- Verify matchings directly and carry their coordinates through rotations,
+  reflections and color swaps.
+- Compare the matching algorithm against Hall's condition on all 19,683
+  assignments of three roles to a 3×3 grid.
+
 ## 0.11.0
 
 - Prove life using pairs of separators that protect two small pockets

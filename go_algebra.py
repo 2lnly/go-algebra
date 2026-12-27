@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
-VERSION = "0.11.0"
+VERSION = "0.12.0"
 MIAI_RULES = frozenset({"miai-connect", "miai-split", "miai-separator"})
 
 
@@ -379,6 +379,9 @@ def cut_vertices(board: Board, region: frozenset[int]) -> frozenset[int]:
     return frozenset(result)
 
 
+Assignments = tuple[tuple[int, frozenset[int]], ...]
+
+
 @dataclass(frozen=True)
 class MoveProof:
     rule: str
@@ -387,6 +390,7 @@ class MoveProof:
     eyespace: frozenset[int] = frozenset()
     life: Certificate | None = None
     support: Certificate | None = None
+    pairs: Assignments = ()
 
 
 @dataclass(frozen=True)
@@ -395,6 +399,7 @@ class CaptureProof:
     rule: str
     area: frozenset[int]
     support: Certificate | None
+    pairs: Assignments = ()
 
 
 @dataclass(frozen=True)
@@ -418,6 +423,10 @@ def transform_certificate(source: Certificate | None, size: int, symmetry: int) 
     return Certificate(source.color, tuple(map(points, source.chains)), tuple(map(points, source.regions)))
 
 
+def transform_assignments(assignments: Assignments, mapping: tuple[int, ...]) -> Assignments:
+    return tuple(sorted((mapping[p], frozenset(mapping[q] for q in group)) for p, group in assignments))
+
+
 def transform_move_proof(proof: MoveProof, size: int, symmetry: int) -> MoveProof:
     """Transport a witness through a board symmetry, without applying a move."""
     mapping = permutation(size, symmetry)
@@ -425,6 +434,7 @@ def transform_move_proof(proof: MoveProof, size: int, symmetry: int) -> MoveProo
         proof, move=mapping[proof.move], eyespace=frozenset(mapping[p] for p in proof.eyespace),
         life=transform_certificate(proof.life, size, symmetry),
         support=transform_certificate(proof.support, size, symmetry),
+        pairs=transform_assignments(proof.pairs, mapping),
     )
 
 
@@ -627,6 +637,8 @@ def verify_move_proof(diagram: Diagram, proof: MoveProof) -> bool:
         target = target_chain(diagram)
         if proof.goal != ("live" if target.color == diagram.to_play else "kill"):
             return False
+        if proof.pairs and proof.rule != "pair-wall":
+            return False
         after = play_once(diagram, proof.move)
         if proof.rule == "miai-separator":
             from go_double_cut import verify_double_cut
@@ -651,6 +663,13 @@ def verify_move_proof(diagram: Diagram, proof: MoveProof) -> bool:
                 zone = enclosure(diagram, proof.support)
                 return bool(zone and proof.eyespace == zone.area and proof.life is None
                             and proof.move in sweep_points(diagram.board, zone))
+            if proof.rule == "pair-wall":
+                from go_enclosure import enclosure
+                from go_pairing import verify_pairs
+
+                zone = enclosure(diagram, proof.support)
+                return bool(zone and proof.eyespace == zone.area and proof.life is None
+                            and verify_pairs(diagram.board, zone, proof.move, proof.pairs))
             if proof.rule == "anchor-wall":
                 from go_enclosure import verify_anchor
 
@@ -702,6 +721,7 @@ def verify_move_proof(diagram: Diagram, proof: MoveProof) -> bool:
 
 
 CAPTURE_REASONS = {
+    "paired-wall": "The wall has two distinct ways to reach each interior point. The pairs are disjoint, so the defender can threaten only one at a time.",
     "swept-wall": "The independent wall can reach every escape route. After the wall advances, at most two adjacent points can remain.",
     "small-chamber": "The target has at most two adjacent points. Filling one leaves at most one liberty, and the opponent can force capture even after a pass.",
     "closed-square": "Taking any corner leaves a three-point path. The opponent can take its middle. Passing leaves the whole square open to invasion.",
@@ -710,7 +730,8 @@ CAPTURE_REASONS = {
 }
 
 
-def capture_rule(diagram: Diagram, area: frozenset[int], support: Certificate | None) -> str | None:
+def capture_rule(diagram: Diagram, area: frozenset[int], support: Certificate | None,
+                 pairs: Assignments = ()) -> str | None:
     """Check a static certificate for the defender-to-play case.
 
     The extra defending turn is covered by a shape argument. Races and
@@ -720,6 +741,14 @@ def capture_rule(diagram: Diagram, area: frozenset[int], support: Certificate | 
     if target.color != diagram.to_play or not area:
         return None
     attacker = replace(diagram, to_play="O" if target.color == "X" else "X", ko=None)
+    if pairs:
+        from go_enclosure import enclosure
+        from go_pairing import verify_pairs
+
+        zone = enclosure(attacker, support)
+        if zone and zone.area == area and verify_pairs(board, zone, None, pairs):
+            return "paired-wall"
+        return None
     if area == target.liberties and wall_points(attacker, target, support):
         return "closed-wall"
     if support and support.chains:
@@ -766,6 +795,15 @@ def forced_capture(diagram: Diagram, target: Chain) -> CaptureProof | None:
         rule = capture_rule(diagram, area, support)
         if rule:
             return CaptureProof(rule, area, support)
+    if wall.chains:
+        from go_enclosure import enclosure
+        from go_pairing import assign
+
+        zone = enclosure(replace(diagram, to_play=opponent, ko=None), wall)
+        if zone:
+            pairs = assign(board, zone, None)
+            if pairs and capture_rule(diagram, zone.area, wall, pairs) == "paired-wall":
+                return CaptureProof("paired-wall", zone.area, wall, pairs)
     return None
 
 
@@ -835,9 +873,17 @@ def find_moves(diagram: Diagram) -> Recommendation:
         )
         zone = enclosure(diagram, enemy_life)
         if zone:
+            from go_pairing import assign, pair_candidates
+
+            sweeps = sweep_points(board, zone)
             candidates.extend(
                 MoveProof("sweep-wall", p, goal, zone.area, support=enemy_life)
-                for p in sorted(sweep_points(board, zone))
+                for p in sorted(sweeps)
+            )
+            candidates.extend(
+                MoveProof("pair-wall", p, goal, zone.area, support=enemy_life,
+                          pairs=assign(board, zone, p))
+                for p in sorted(pair_candidates(board, zone.inside, zone.ports) - sweeps)
             )
         if not candidates:
             candidates.extend(MoveProof("anchor-wall", p, goal) for p in sorted(anchor_candidates(diagram, target)))
@@ -918,6 +964,7 @@ def check_candidates(diagram: Diagram, goal: str, candidates: list[MoveProof]) -
 
 
 RULE_REASONS = {
+    "pair-wall": "Keep one point of each pair for the wall. If the defender occupies one end of a fresh pair, take its mate. Otherwise secure any untouched pair, then fill the remaining space from the wall.",
     "miai-separator": "This point and any listed response enclose two protected regions. After the opponent plays, take one listed point that remains empty. The rest of the space can stay open.",
     "anchor-wall": "This move secures two independent eyes for the attacking chain. The living wall can then advance until the target runs out of liberties.",
     "sweep-wall": "Extend the living wall at this point, then fill vacant points along its edge. At most one small eye can remain.",
@@ -989,6 +1036,9 @@ def move_report(diagram: Diagram, recommendation: Recommendation | None = None) 
     def certificate_json(certificate: Certificate | None) -> dict | None:
         return certificate_to_json(board, certificate)
 
+    def pairs_json(pairs: Assignments) -> dict:
+        return {"pairs": {board.coord(p): coordinates(ports) for p, ports in pairs}} if pairs else {}
+
     capture = recommendation.capture
     return {
         "schema": SCHEMA,
@@ -1001,6 +1051,7 @@ def move_report(diagram: Diagram, recommendation: Recommendation | None = None) 
         "capture_certificate": {
             "rule": capture.rule, "area": coordinates(capture.area),
             "support": certificate_json(capture.support),
+            **pairs_json(capture.pairs),
         } if capture is not None else None,
         "capture_reason": CAPTURE_REASONS[capture.rule] if capture else None,
         "life_certificate_now": certificate_json(certify_life(board, board.cells[min(diagram.target)])[0])
@@ -1022,6 +1073,7 @@ def move_report(diagram: Diagram, recommendation: Recommendation | None = None) 
                 "eyespace": coordinates(proof.eyespace),
                 "life_certificate_after_move": certificate_json(proof.life),
                 "support_certificate_before_move": certificate_json(proof.support),
+                **pairs_json(proof.pairs),
             }
             for proof in recommendation.moves
         ],
@@ -1038,9 +1090,13 @@ def print_moves(diagram: Diagram, report: dict | None = None) -> None:
     if report.get("capture_certificate"):
         print("  No saving move. " + report["capture_reason"])
         print("  Capture area · " + ", ".join(report["capture_certificate"]["area"]))
+        for point, pair in report["capture_certificate"].get("pairs", {}).items():
+            print(f"  To reach {point}, use {' or '.join(pair)}.")
     for proof in report["moves"]:
         print(f"  Play {proof['move']} [{proof['rule']}]")
         print(f"    {proof['reason']}")
+        for point, pair in proof.get("pairs", {}).items():
+            print(f"    To reach {point}, use {' or '.join(pair)}.")
         if proof["rule"] in MIAI_RULES:
             print("    Response points · " + ", ".join(proof["eyespace"]))
     for reason in report["rejected_candidates"]:

@@ -1,6 +1,6 @@
 # Go Algebra Lab
 
-Version 0.11.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
+Version 0.12.0 · [Rule proofs](RULES.md) · [Changelog](CHANGELOG.md)
 
 A mathematical Go life/death rule engine with **no move-sequence search,
 neural networks, training data, or learned evaluations**.
@@ -24,6 +24,11 @@ For a large empty chamber choose **Two pockets**. Black C7 protects C8.
 The opponent can occupy only one of G7, G6 and E3. Black can take another
 to secure a second eye. Select each response in the editor to inspect the
 two regions it seals. No algorithm plays out the opponent's turn.
+
+**Staircase** uses [Hall's marriage theorem](RULES.md#pairing-routes-with-halls-theorem).
+Each interior point gets its own two routes from the attacking wall.
+Try selecting a pair to highlight both routes. The opponent can block
+at most one before the attacker takes the other.
 
 ## Run it
 
@@ -79,7 +84,7 @@ python3 audit_small.py
 
 GitHub Actions runs the unit tests, regression corpus, and demo on Python 3.10
 and 3.13 for pushes and pull requests. The project uses only Python's standard
-library. The 56 authored regression cases cover 448 checks under all eight
+library. The 59 authored regression cases cover 472 checks under all eight
 symmetries. They measure performance on these specific positions, including
 expected refusals. They cannot estimate accuracy on arbitrary tsumego.
 
@@ -153,6 +158,7 @@ rejects zero-liberty chains but does not reconstruct a legal move history.
 | Shared liberties | A target liberty touching a living attacker | An independently secure wall seals all exits and leaves at most one small internal eye. |
 | Advance a wall | A point adjoining certified stones | The entire reachable space can be closed except for at most two adjacent points. |
 | Establish a wall | A move making the attacking chain pass-alive | The attacking wall can close the target's enclosure without filling its own eyes. |
+| Paired routes | An extension leaving two disjoint routes to every uncovered point | A bipartite matching certifies the routes and the verifier checks the assignments directly. |
 
 The star family includes straight three, bent three, T four, and cross five.
 It is a graph rule, not a learned pattern table. Its proof also handles a

@@ -49,6 +49,7 @@ def _transport(result: Recommendation, size: int, symmetry: int, swap: bool) -> 
     if capture:
         mapping = engine.permutation(size, symmetry)
         capture = replace(capture, area=frozenset(mapping[p] for p in capture.area),
+                          pairs=engine.transform_assignments(capture.pairs, mapping),
                           support=certificate(engine.transform_certificate(capture.support, size, symmetry)))
     return Recommendation(result.status, result.goal, moves, notes=(note,), capture=capture)
 

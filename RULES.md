@@ -412,6 +412,47 @@ independent of the 28 open points between White and Black. A capture
 of the invading chain is impossible under the wall strategy. This
 removes the need to classify a large empty chamber after a recapture.
 
+### Pairing routes with Hall's theorem
+
+There can be many interior points beyond the ports. An opening `m ∈ P`
+attaches to the independent wall, giving direct access to any interior
+neighbors of `m`. Let `U = A − (P ∪ N({m}))` be everything still
+uncovered. Put two copies of each point of `U` on the left side of a
+bipartite graph. On the right put the remaining ports. Join a copy to
+each adjacent port. A matching covering the entire left side assigns
+two **private, distinct** ports to every interior point.
+
+By Hall's marriage theorem such a matching exists exactly when
+
+```text
+|N(B) ∩ (P − {m})| ≥ 2 |B|    for every B ⊆ U.
+```
+
+Each set of copies has the same neighbors as the whole set of copies
+of its represented points, so testing both copies suffices. The solver
+uses augmenting paths instead of enumerating subsets. A failure to
+augment exposes a set of reachable demands with too few adjacent ports.
+The JSON verifier needs only the selected edges. It checks adjacency,
+coverage, two ports per demand, and disjointness across the assignment.
+
+An untouched pair starts with both points free. If the defender takes
+one, immediately claim the other. If no pair is threatened, claim one
+point of any untouched pair. One defense can threaten at most one pair
+because of disjointness. Each attacking stone joins the permanent wall.
+After all pairs are secured, every remaining point in the enclosure
+touches a permanent attacker. The wall can fill them in any order,
+including points freed by captures. The number of permanent stones
+strictly increases until the target falls.
+
+`pair-wall` certifies the opening and its remaining assignment.
+`paired-wall` uses both copies of **every** interior point with all ports
+initially available. In that case even the first defender move cannot
+defeat the pairing strategy. The same full-area history guard applies.
+
+In `staircase.txt`, H9 covers H8 directly. White can still reach E5
+using E6 or D5 and B2 using B3 or A2. In `staircase_gate.txt`, the
+missing G8 route makes H9 the only opening certified by this rule.
+
 ## When the defender plays first
 
 `FORCED_CAPTURE` claims that the opponent can force capture even when

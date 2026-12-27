@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from go_algebra import (
-    VERSION, Board, Certificate, Diagram, MoveProof, MIAI_RULES, RULE_REASONS,
+    VERSION, Assignments, Board, Certificate, Diagram, MoveProof, MIAI_RULES, RULE_REASONS,
     capture_rule, play_once, verify_certificate, verify_move_proof,
 )
 
@@ -88,6 +88,18 @@ def points_from_json(board: Board, values: object) -> frozenset[int]:
     if len(points) != len(values):
         raise ValueError("Duplicate coordinates in a proof.")
     return points
+
+
+def assignments_from_json(board: Board, value: object) -> Assignments:
+    if not isinstance(value, dict) or not value or len(value) > board.size**2:
+        raise ValueError("Expected a nonempty mapping from points to coordinates.")
+    assignments = {}
+    for name, neighbors in value.items():
+        point = point_from_json(board, name)
+        if point in assignments:
+            raise ValueError("Duplicate point in assignment.")
+        assignments[point] = points_from_json(board, neighbors)
+    return tuple(sorted(assignments.items()))
 
 
 def position_from_json(value: object) -> Diagram:
@@ -188,12 +200,16 @@ def verify_bundle(bundle: object, expected: Diagram | None = None) -> dict:
         raise ValueError("Only an already-alive claim can include a current life certificate.")
     capture = bundle.get("capture_certificate")
     if status == "FORCED_CAPTURE":
+        required = {"rule", "area", "support"}
+        if isinstance(capture, dict) and capture.get("rule") == "paired-wall":
+            required.add("pairs")
         if (moves or goal != "live" or not isinstance(capture, dict)
-                or set(capture) != {"rule", "area", "support"} or not isinstance(capture["rule"], str)):
+                or set(capture) != required or not isinstance(capture["rule"], str)):
             raise ValueError("Forced capture requires a defender-to-play certificate and no moves.")
         area = points_from_json(board, capture["area"])
         support = certificate_from_json(board, capture["support"])
-        if capture_rule(diagram, area, support) != capture["rule"]:
+        pairs = assignments_from_json(board, capture["pairs"]) if "pairs" in capture else ()
+        if capture_rule(diagram, area, support, pairs) != capture["rule"]:
             raise ValueError("The forced capture certificate failed verification.")
         return {"valid": True, "claims_verified": 1, "message": "Verified forced capture even with the defender to play."}
     if capture is not None:
@@ -218,7 +234,10 @@ def verify_bundle(bundle: object, expected: Diagram | None = None) -> dict:
             raise ValueError("Unknown move rule.")
         if miai != (value["rule"] in MIAI_RULES):
             raise ValueError("Miai requires a distinct status and a matching response proof.")
-        if set(value) - {"move", "rule", "reason", "eyespace", "life_certificate_after_move", "support_certificate_before_move"}:
+        allowed = {"move", "rule", "reason", "eyespace", "life_certificate_after_move", "support_certificate_before_move"}
+        if value["rule"] == "pair-wall":
+            allowed.add("pairs")
+        if set(value) - allowed:
             raise ValueError("Unknown field in move proof.")
         point = point_from_json(board, value.get("move"))
         if point in seen:
@@ -227,7 +246,8 @@ def verify_bundle(bundle: object, expected: Diagram | None = None) -> dict:
         proof = MoveProof(value["rule"], point, goal,
             points_from_json(board, value.get("eyespace")),
             certificate_from_json(board, value.get("life_certificate_after_move")),
-            certificate_from_json(board, value.get("support_certificate_before_move")))
+            certificate_from_json(board, value.get("support_certificate_before_move")),
+            pairs=assignments_from_json(board, value.get("pairs")) if value["rule"] == "pair-wall" else ())
         _validate_witness_fields(diagram, proof)
         if not verify_move_proof(diagram, proof):
             raise ValueError(f"Move {board.coord(point)} failed certificate verification.")
@@ -535,13 +555,18 @@ def export_sgf(diagram: Diagram, report: dict) -> str:
             properties += prop + values
     if diagram.target:
         properties += "TR" + "".join(f"[{coord(p)}]" for p in sorted(diagram.target))
+    def pair_instructions(record: dict) -> str:
+        return "".join(f" Reach {point} via {' or '.join(ports)}." for point, ports in record.get("pairs", {}).items())
+
     message = report["status"] + ". " + (report.get("capture_reason") or "Target stones are marked.")
+    message += pair_instructions(report.get("capture_certificate") or {})
     properties += "C[" + escape(message) + "]"
     variants = []
     for move in report["moves"]:
         color = "B" if diagram.to_play == "X" else "W"
         point = coord(board.point(move["move"]))
         comment = move["rule"] + " · " + move["reason"]
+        comment += pair_instructions(move)
         marks = ""
         if move["rule"] in MIAI_RULES:
             comment += " Response points · " + ", ".join(move["eyespace"])
